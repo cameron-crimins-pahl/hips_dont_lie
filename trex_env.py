@@ -351,7 +351,7 @@ class TRexEnv:
             total_penalty += 10.0
         return -float(total_penalty)
 
-    def _compute_reward(self, action):
+     def _compute_reward(self, action):
         v = self.data.qvel[0]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
 
