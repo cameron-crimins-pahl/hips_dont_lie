@@ -1,0 +1,7 @@
+mujoco
+stable-baselines3[extra]
+gymnasium
+opencv-python-headless
+numpy
+torch
+tensorboard

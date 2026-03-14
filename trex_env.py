@@ -1,0 +1,437 @@
+# trex_env.py
+import mujoco
+import numpy as np
+import os
+import sys
+import random
+
+np.random.seed(42)
+
+# xml_path is now passed in at construction time — see config.py
+
+
+class TRexEnv:
+    def __init__(self, xml_path, render_mode=None):
+        # Load the model
+        self.model = mujoco.MjModel.from_xml_path(xml_path)
+        self.data = mujoco.MjData(self.model)
+        self.xml_path = xml_path
+        
+        # Environment parameters
+        self.step_limit = 1000
+        self.current_step = 0
+        self.render_mode = render_mode
+        self.viewer = None
+        self.dist_to_footprint = 0
+        self.footprint_score = 0
+        
+        # Define observation and action spaces
+        self._get_obs()
+        self.observation_size = self.observation.shape[0]
+        self.action_size = self.model.nu
+        self.last_hip_x = 0.0
+
+        self.head_forward_vector = [0, 0, 3]
+        self.max_torque = 0
+        self.bonus = 0
+        self.foot = "Left"
+        self.steppe = "footprint1"
+        self.feet_contact = "none"
+        self.skull_score = 0
+        self.data.ctrl[:] = 0.0
+        
+        self.index = 0
+        self.chain_score = 0.0
+        self.toe_progress = {"toe_3_1_L_w": 0, "toe_3_1_R_x": 0}
+        self.dt = self.model.opt.timestep
+        
+        self.left_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "_1_L" in self.model.geom(id).name]
+        self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "_1_R" in self.model.geom(id).name]
+        self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
+        self.com_velocity = 0
+
+        mujoco.mj_step(self.model, self.data)
+        mujoco.mj_resetData(self.model, self.data)
+
+    def _get_obs(self):
+        qpos = np.copy(self.data.qpos[3:])
+        qvel = np.copy(self.data.qvel)
+        
+        step_duration = 0.8
+        phase = (self.data.time % step_duration) / step_duration
+        
+        if not hasattr(self, "skull_score"):
+            self.skull_score = 0
+        if not hasattr(self, "last_hip_x"):
+            self.last_hip_x = 0
+        if not hasattr(self, "index"):
+            self.index = 0
+
+        if not hasattr(self, "footprints"):
+            self.footprints = [
+                (self.data.geom_xpos[self.model.geom("footprint1").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint2").id], "Right"),
+                (self.data.geom_xpos[self.model.geom("footprint3").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint4").id], "Right"),
+                (self.data.geom_xpos[self.model.geom("footprint5").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint6").id], "Right"),
+                (self.data.geom_xpos[self.model.geom("footprint7").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint8").id], "Right"),
+                (self.data.geom_xpos[self.model.geom("footprint9").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint10").id], "Right"),
+                (self.data.geom_xpos[self.model.geom("footprint11").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint12").id], "Right"),
+                (self.data.geom_xpos[self.model.geom("footprint13").id], "Left"),
+            ]
+
+        target_pos, target_side = self.footprints[self.index]
+        
+        heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
+        heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
+        
+        active_foot_pos = heelL if target_side == "Left" else heelR
+        foot_to_target = target_pos - active_foot_pos
+        
+        next_idx = min(self.index + 1, len(self.footprints) - 1)
+        next_target_pos, _ = self.footprints[next_idx]
+        hip_to_next_target = next_target_pos - self.data.geom_xpos[self.model.geom("HIPS").id]
+
+        self.observation = np.concatenate([
+            qpos,
+            qvel,
+            foot_to_target,
+            hip_to_next_target,
+            [phase],
+            [self.data.qpos[2]],
+        ])
+        
+        return np.nan_to_num(self.observation, 0.0)
+    
+    def reset(self):
+        mujoco.mj_resetData(self.model, self.data)
+        self.data.qvel[:] = 0.0
+        mujoco.mj_forward(self.model, self.data)
+        self.data.ctrl[:] = 0.0
+        self.current_step = 0
+        self.last_step_side = None
+        self.last_foot_positions = {"Left": None, "Right": None}
+        self.index = 0
+        self.chain_score = 0.0
+        self.dist_to_footprint = 0
+        self.last_hip_x = 0.0
+        return self._get_obs()
+
+    def _is_unstable(self):
+        if np.any(np.isnan(self.data.qpos)) or np.any(np.isnan(self.data.qvel)):
+            return True
+        if np.any(np.abs(self.data.qpos) > 100.0):
+            return True
+        if np.any(np.abs(self.data.qvel) > 1000.0):
+            return True
+        return False
+
+    def get_center_of_mass(self):
+        total_mass = 0
+        weighted_com = np.zeros(3)
+        for body_id in range(self.model.nbody):
+            body_mass = self.model.body_mass[body_id]
+            body_pos = self.data.geom_xpos[body_id]
+            total_mass += body_mass
+            weighted_com += body_mass * body_pos
+        if total_mass > 0:
+            return weighted_com / total_mass
+        return np.zeros(3)
+
+    def step(self, action):
+        self.data.ctrl[:] = action
+        for _ in range(10):
+            mujoco.mj_step(self.model, self.data)
+            if self._is_unstable():
+                return self._get_obs(), -10.0, True, {}
+        obs = self._get_obs()
+        reward = self._compute_reward(action)
+        self.current_step += 1
+        return obs, reward, self._is_done(), {}
+    
+    def render(self):
+        """
+        Passive viewer is only available when running locally with a display.
+        On ORCA (headless), use render_mode='rgb_array' via TRexGymWrapper instead.
+        """
+        if self.render_mode == 'human':
+            if self.viewer is None and hasattr(mujoco, 'viewer'):
+                try:
+                    self.viewer = mujoco.viewer.launch_passive(self.model, self.data)
+                except Exception as e:
+                    print(f"Warning: Could not launch viewer ({e}). Are you running headlessly?")
+                    return
+            if self.viewer:
+                self.viewer.sync()
+
+    def close(self):
+        if self.viewer:
+            self.viewer.close()
+            self.viewer = None
+
+    def _compute_balance_reward(self):
+        com_xy = self.data.subtree_com[0][:2]
+        total_force = 0.0
+        cop_xy = np.zeros(2)
+        for i in range(self.data.ncon):
+            contact = self.data.contact[i]
+            force_vec = np.zeros(6)
+            mujoco.mj_contactForce(self.model, self.data, i, force_vec)
+            normal_force = force_vec[0]
+            if normal_force > 1e-3:
+                total_force += normal_force
+                cop_xy += contact.pos[:2] * normal_force
+        if total_force > 0:
+            cop_xy /= total_force
+            dist_com_cop = np.linalg.norm(com_xy - cop_xy)
+            balance_reward = np.exp(-5.0 * dist_com_cop)
+        else:
+            balance_reward = -10.0
+        return balance_reward
+
+    def _compute_contact_reward(self):
+        reward = 0.0
+        footprints = [
+            (self.data.geom_xpos[self.model.geom("footprint1").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint2").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint3").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint4").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint5").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint6").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint7").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint8").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint9").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint10").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint11").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint12").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint13").id], "Left"),
+        ]
+        footprint_names = ["footprint1","footprint2","footprint3","footprint4","footprint5",
+                           "footprint6","footprint7","footprint8","footprint9","footprint10",
+                           "footprint11","footprint12","footprint13"]
+
+        hip_pos = self.data.geom_xpos[self.data.geom("HIPS").id]
+        heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
+        heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
+        target_pos, target_side = footprints[self.index]
+        self.steppe = footprint_names[self.index]
+        swing_pos = heelL if target_side == "Left" else heelR
+        stance_pos = heelR if target_side == "Left" else heelL
+        
+        dist = np.linalg.norm(swing_pos - target_pos)
+        self.dist_to_footprint = round(float(dist), 3)
+
+        last_stance = self.last_foot_positions.get("Right" if target_side == "Left" else "Left")
+        if last_stance is not None:
+            pin_dist = np.linalg.norm(stance_pos - last_stance)
+            reward += 2.0 * np.exp(-10.0 * pin_dist)
+
+        if hasattr(self, "last_fp_dist") and self.last_index == self.index:
+            improvement = self.last_fp_dist - dist
+            reward += 10.0 * max(0.0, improvement)
+        
+        self.last_fp_dist = dist
+        self.last_index = self.index
+
+        current_fp_id = self.model.geom(self.steppe).id
+
+        vec_to_target = target_pos - swing_pos
+        vec_to_target /= (np.linalg.norm(vec_to_target) + 1e-6)
+        dt = self.model.opt.timestep
+        swing_vel = (swing_pos - getattr(self, "prev_swing_pos", swing_pos)) / dt
+        self.prev_swing_pos = np.copy(swing_pos)
+        v_target = np.dot(swing_vel, vec_to_target)
+        reward += 1.0 * max(0, v_target)
+
+        stance_pos = heelR if target_side == "Left" else heelL
+        dt = self.model.opt.timestep
+        stance_vel = (stance_pos - getattr(self, "prev_stance_pos", stance_pos)) / dt
+        self.prev_stance_pos = np.copy(stance_pos)
+        stance_speed = np.linalg.norm(stance_vel)
+        reward -= 0.5 * stance_speed
+
+        contact_detected = False
+        for i in range(self.data.ncon):
+            self.feet_contact = target_pos
+            self.footprint_score = target_side
+            c = self.data.contact[i]
+            if "Left" in target_side:
+                is_toe = (self.data.geom(c.geom1).name in self.left_toe_names and c.geom2 == current_fp_id)
+                is_fp  = (c.geom1 == current_fp_id and self.data.geom(c.geom2).name in self.left_toe_names)
+            else:
+                is_toe = (self.data.geom(c.geom1).name in self.right_toe_names and c.geom2 == current_fp_id)
+                is_fp  = (c.geom1 == current_fp_id and self.data.geom(c.geom2).name in self.right_toe_names)
+
+            if (is_toe or is_fp):
+                completion_bonus = 200 * (self.index + 1)
+                reward += completion_bonus
+                self.chain_score += completion_bonus
+                self.last_foot_positions[target_side] = np.copy(swing_pos)
+                self.last_step_side = target_side
+                self.index = min(self.index + 1, len(footprints) - 1)
+                self.foot = "Right" if target_side == "Left" else "Left"
+                contact_detected = True
+                break
+
+        return float(reward)
+
+    def _compute_dynamic_locomotion_reward(self):
+        com_pos = self.data.subtree_com[0].copy()
+        com_vel = self.data.cvel[self.model.body("HIPS").id][:3]
+        skull_fall_vel = self.data.cvel[self.model.body("skull").id][:3]
+
+        footprints = [
+            self.data.geom_xpos[self.model.geom(f"footprint{i}").id]
+            for i in range(1, 14)
+        ]
+
+        target_fp = footprints[self.index]
+
+        dist_to_target = np.linalg.norm(com_pos[:2] - target_fp[:2])
+
+        lead_reward = np.exp(-2.0 * dist_to_target)
+
+        vec_to_target = target_fp[:2] - com_pos[:2]
+
+        vec_to_target /= (np.linalg.norm(vec_to_target) + 1e-6)
+
+        v_alignment = np.dot(com_vel[:2], vec_to_target)
+
+        velocity_reward = 2.0 * max(0, v_alignment)
+
+        fall_penalty = 0.0
+
+        return float(lead_reward + velocity_reward)
+
+    def _compute_stride_regularization(self, current_action):
+        reg_reward = 0.0
+        if hasattr(self, "last_action"):
+            action_diff = np.linalg.norm(current_action - self.last_action)
+            reg_reward -= 0.1 * action_diff
+        self.last_action = np.copy(current_action)
+
+        footprints = [
+            (self.data.geom_xpos[self.model.geom(f"footprint{i}").id],
+             "Left" if i % 2 == 1 else "Right")
+            for i in range(1, 14)
+        ]
+        target_pos, target_side = footprints[self.index]
+        heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
+        heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
+        swing_pos = heelL if target_side == "Left" else heelR
+
+        dt = self.model.opt.timestep
+        swing_vel = (swing_pos - getattr(self, "prev_swing_pos_reg", swing_pos)) / dt
+        self.prev_swing_pos_reg = np.copy(swing_pos)
+
+        vec_to_target = target_pos[:2] - swing_pos[:2]
+        vec_to_target /= (np.linalg.norm(vec_to_target) + 1e-6)
+        v_forward = np.dot(swing_vel[:2], vec_to_target)
+        if v_forward < 0:
+            reg_reward -= 2.0 * abs(v_forward)
+
+        return float(reg_reward)
+
+    def _compute_tray_of_water_reward(self):
+        skull_xmat = self.data.geom_xmat[self.model.geom("skull").id].reshape(3, 3)
+        local_forward = skull_xmat[:, 2]
+        local_up = skull_xmat[:, 1]
+        world_forward = np.array([1, 0, 0])
+        world_up = np.array([0, 0, 1])
+        forward_alignment = np.dot(local_forward, world_forward)
+        up_alignment = np.dot(local_up, world_up)
+        forward_penalty = 2.0 * (1.0 - forward_alignment)**2
+        up_penalty = 5.0 * (1.0 - up_alignment)**2
+        total_penalty = forward_penalty + up_penalty
+        if up_alignment < 0.7 or forward_alignment < 0.7:
+            total_penalty += 10.0
+        return -float(total_penalty)
+
+    def _compute_reward(self, action):
+        v = self.data.qvel[0]
+        skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
+
+        head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
+        self.head_forward_vector = head_forward_vec
+        global_forward = np.array([1.0, 0.0, 0.0])
+        head_align = np.dot(head_forward_vec, global_forward)
+        head_forward_reward = 3 * max(head_align, 0.0)
+
+        fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
+        hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
+        
+        torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
+
+        contact_reward = self._compute_contact_reward() * 8
+        balance_reward = self._compute_dynamic_locomotion_reward() * 4
+        balance_reward += self._compute_stride_regularization(action) * 4
+
+        self.skull_score = balance_reward
+
+        total_reward = contact_reward + balance_reward + head_forward_reward
+
+        hip_x = hip_pos[0]
+        last_hip_x = getattr(self, 'last_hip_x', hip_x)
+        forward_delta = hip_x - last_hip_x
+        self.last_hip_x = hip_x
+
+        target_v = 2
+
+        if v < 0.5:
+            total_reward += -10
+            
+        elif v <= target_v:
+            # Linear ramp: 50 points at v=0.15, 250 points at v=1.5
+            t = (v - 0.5) / (target_v - 0.5)  # 0.0 to 1.0
+            total_reward += 50 + 200 * t
+
+        # Illegal contact penalty — targets hip bracing specifically
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia"]):
+                total_reward -= 10.0
+            if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso"]):
+                total_reward -= 10.0
+
+        if skull_pos[0] < torso_pos[0]:
+            total_reward += -100
+
+        self.bonus += total_reward
+
+        return total_reward
+
+    def _is_done(self):
+        hip_height = self.data.geom_xpos[self.model.geom("HIPS").id][2]
+        bad_toes = ["skull", "ARMS", "HIPS"]
+        good_toes = ["metatarsalL_w","toe_3_1_L_w","toe_3_1_L_z","toe_2_1_L_z","toe_2_1_L_w",
+                     "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
+                     "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
+
+        if self.current_step > 50:
+            v = self.data.qvel[0]
+            if v < 0.05:
+                return True
+            for i in range(self.data.ncon):
+                contact = self.data.contact[i]
+                geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
+                geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
+                if geom1_name in bad_toes and geom2_name == "floor":
+                    return True
+                if geom2_name in bad_toes and geom1_name == "floor":
+                    return True
+                if geom1_name in bad_toes and "footprint" in geom2_name:
+                    return True
+                if geom2_name in bad_toes and "footprint" in geom1_name:
+                    return True
+
+        if hip_height < 1:
+            return True
+        if self.current_step >= self.step_limit:
+            return True
+        return False

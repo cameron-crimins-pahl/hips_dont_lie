@@ -1,0 +1,304 @@
+<mujoco model="t-rex">
+  <compiler angle="radian" meshdir="/Users/cameronpahl/projects/HIPS_DONT_LIE/trex/stl/"/>
+
+  <option timestep="0.005" tolerance="1e-06" integrator="RK4" jacobian="dense" iterations="150" noslip_iterations="10"/>
+
+  <visual>
+    <global offwidth="1920" offheight="1080"/>
+  </visual>
+
+  <default>
+    <joint limited="true" armature="0.01" damping="0.01"/>
+    <geom friction="1 0.5 0.1"/>
+  </default>
+
+  <asset>
+    <texture type="2d" name="checker_tex" builtin="checker" rgb1="0.5 0.7 1" rgb2="0.5 0.7 1" width="256" height="256"/>
+    <material name="checker_mat" texture="checker_tex" texuniform="true"/>
+    <mesh name="femurL" content_type="model/stl" file="femurL.stl"/>
+    <mesh name="femurR" content_type="model/stl" file="femurR.stl"/>
+    <mesh name="HIPS" content_type="model/stl" file="HIPS.stl"/>
+    <mesh name="metatarsalL" content_type="model/stl" file="metatarsalL.stl"/>
+    <mesh name="metatarsalR" content_type="model/stl" file="metatarsalR.stl"/>
+    <mesh name="neck1" content_type="model/stl" file="neck1.stl"/>
+    <mesh name="neck2" content_type="model/stl" file="neck2.stl"/>
+    <mesh name="neck3" content_type="model/stl" file="neck3.stl"/>
+    <mesh name="ARMS" content_type="model/stl" file="ARMS.stl"/>
+    <mesh name="skull" content_type="model/stl" file="skull.stl"/>
+    <mesh name="tail1" content_type="model/stl" file="tail1.stl"/>
+    <mesh name="tail2" content_type="model/stl" file="tail2.stl"/>
+    <mesh name="tail3" content_type="model/stl" file="tail3.stl"/>
+    <mesh name="tail4" content_type="model/stl" file="tail4.stl"/>
+    <mesh name="tail5" content_type="model/stl" file="tail5.stl"/>
+    <mesh name="tail6" content_type="model/stl" file="tail6.stl"/>
+    <mesh name="tibiaL" content_type="model/stl" file="tibiaL.stl"/>
+    <mesh name="tibiaR" content_type="model/stl" file="tibiaR.stl"/>
+    <mesh name="toe_2_1_L" content_type="model/stl" file="toe_2_1_L.stl"/>
+    <mesh name="toe_2_1_R" content_type="model/stl" file="toe_2_1_R.stl"/>
+    <mesh name="toe_3_1_L" content_type="model/stl" file="toe_3_1_L.stl"/>
+    <mesh name="toe_3_1_R" content_type="model/stl" file="toe_3_1_R.stl"/>
+    <mesh name="toe_4_1_R" content_type="model/stl" file="toe_4_1_R.stl"/>
+    <mesh name="toe_4_1_L" content_type="model/stl" file="toe_4_1_L.stl"/>
+    <mesh name="torso1" content_type="model/stl" file="torso1.stl"/>
+    <mesh name="torso2" content_type="model/stl" file="torso2.stl"/>
+    <mesh name="torso3" content_type="model/stl" file="torso3.stl"/>
+    <mesh name="footprint1" content_type="model/stl" file="footprint1.stl"/>
+    <mesh name="footprint2" content_type="model/stl" file="footprint2.stl"/>
+    <mesh name="footprint3" content_type="model/stl" file="footprint3.stl"/>
+    <mesh name="footprint4" content_type="model/stl" file="footprint4.stl"/>
+    <mesh name="footprint5" content_type="model/stl" file="footprint5.stl"/>
+    <mesh name="footprint6" content_type="model/stl" file="footprint6.stl"/>
+    <mesh name="footprint7" content_type="model/stl" file="footprint7.stl"/>
+    <mesh name="footprint8" content_type="model/stl" file="footprint8.stl"/>
+    <mesh name="footprint9" content_type="model/stl" file="footprint9.stl"/>
+    <mesh name="footprint10" content_type="model/stl" file="footprint10.stl"/>
+    <mesh name="footprint11" content_type="model/stl" file="footprint11.stl"/>
+    <mesh name="footprint12" content_type="model/stl" file="footprint12.stl"/>
+    <mesh name="footprint13" content_type="model/stl" file="footprint13.stl"/>
+
+    <mesh name="grid_marks" content_type="model/stl" file="grid_marks.stl"/>
+  </asset>
+
+  <worldbody>
+    <geom name="floor" size="50 50 1" type="plane" friction="1.9 0.4 0.15" material="checker_mat"/>
+    <geom name="footprint1" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint1"/>
+    <geom name="footprint2" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint2"/>
+    <geom name="footprint3" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint3"/>
+    <geom name="footprint4" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint4"/>
+    <geom name="footprint5" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint5"/>
+    <geom name="footprint6" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint6"/>
+    <geom name="footprint7" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint7"/>
+    <geom name="footprint8" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint8"/>
+    <geom name="footprint9" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint9"/>
+    <geom name="footprint10" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint10"/>
+    <geom name="footprint11" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint11"/>
+    <geom name="footprint12" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint12"/>
+    <geom name="footprint13" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint13"/>
+
+
+
+    <geom name="grid_marks" type="mesh" contype="0" conaffinity="0" rgba="0.8 0.2 0.2 0.5" mesh="grid_marks"/>
+    
+    <!-- <site name="target" pos="10 0 2.1" size="0.1" rgba="1 0 0 1"/> -->
+    
+    <camera name="diagonal" pos="0 -13 1.5" quat="0.707107 0.707107 0 0"/>
+    <camera name="front" pos="2.5 0 0.5" quat="0.5 0.5 0.5 0.5"/>
+    <camera name="diag_front" pos="9.5 1 2.5" quat="0.831812 0.552565 0.0290747 0.0437681"/>
+    
+    <camera name="top" mode="targetbody" target="HIPS" pos="0 0 10"/>
+    <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/>
+    
+    
+    <light pos="-0.5 0.5 3" dir="0 0 -1" directional="true"/>
+    
+    <body name="HIPS" pos="0 0 3">
+      <joint name="root" type="free" limited="false" actuatorfrclimited="false" frictionloss="0.1"/>
+      <geom name="HIPS" type="mesh" mass="100" mesh="HIPS" pos="0 0 -3"/>
+      <camera name="track" target="HIPS" pos="0 -12 3.3" quat="0.707107 0.707107 0 0"/>
+      <camera name="follow_close" target="HIPS" pos="-3 -5 2"/>
+      <!-- <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/> -->
+      <!-- <site name="hips_site" pos="0 0 0" size="0.01" rgba="1 0 0 0"/> -->
+
+      <body name="torso3" pos="0 0 -3">
+        <joint name="torso3_joint1" pos="-0.1468 0 3.68" axis="0 0 1" range="-.1 .1"/>
+        <joint name="torso3_joint2" pos="-0.1468 0 3.68" axis="0 1 0" range="-.7 -.4"/>
+        <geom name="torso3" type="mesh" mesh="torso3"/>
+        <!-- <geom name="torso3_sphere" size="0.2" pos=".6 0 2.32" mass="15" rgba="0 0 0 0"/> -->
+        <!-- <site name="torso3_site" pos="-0.1468 0 3.68" size="0.1"/> -->
+        <body name="torso2">
+          <joint name="torso2_joint1" pos="0.5 0 3.75" axis="0 0 1" range="-.2 .2"/>
+          <joint name="torso2_joint2" pos="0.5 0 3.75" axis="0 1 0" range="-.7 0"/>
+          <geom name="torso2" type="mesh" mesh="torso2"/>
+          <!-- <geom name="torso2_sphere" size="0.2" pos=".95 0 2.06" mass="15" rgba="0 0 0 0"/> -->
+          <!-- <site name="torso2_site" pos="0.5 0 3.75" size="0.1"/> -->
+          <body name="torso1">
+            <joint name="torso1_joint1" pos="1.13 0 3.682" axis="0 0 1" range="-.20 .20"/>
+            <joint name="torso1_joint2" pos="1.13 0 3.682" axis="0 1 0" range="-.7 -.25"/>
+            <geom name="torso1" type="mesh" mesh="torso1"/>
+            <!-- <geom name="torso1_sphere" size="0.2" pos="1.26 0 2.25" mass="15" rgba="0 0 0 0"/> -->
+            <!-- <site name="torso1_site" pos="1.13 0 3.682" size="0.1"/> -->
+            <body name="ARMS">
+              <geom name="ARMS" type="mesh" friction="1.9 0.4 0.15" mass="20" mesh="ARMS"/>
+            </body>
+            <body name="neck3">
+              <joint name="neck3_joint1" pos="1.7 0 3.445" axis="0 0 1" range="-.15 .15"/>
+              <joint name="neck3_joint2" pos="1.7 0 3.445" axis="0 1 0" range="-.75 .1"/>
+              <geom name="neck3" type="mesh" friction="1.9 0.4 0.15" mesh="neck3"/>
+              <!-- <site name="neck3_site" pos="1.7 0 3.445" size="0.1"/> -->
+              <body name="neck2">
+                <joint name="neck2_joint1" pos="2.39 0 3.445" axis="0 0 1" range="-.15 0.15"/>
+                <joint name="neck2_joint2" pos="2.39 0 3.445" axis="0 1 0" range="-.75 0.75"/>
+                <geom name="neck2" type="mesh" friction="1.9 0.4 0.15" mesh="neck2"/>
+                <!-- <site name="neck2_site" pos="2.39 0 3.445" size="0.1"/> -->
+                <body name="neck1">
+                  <joint name="neck1_joint1" pos="2.9 0 3.83" axis="0 0 1" range="-.15 0.15"/>
+                  <joint name="neck1_joint2" pos="2.9 0 3.83" axis="0 1 0" range="-.75 0.6"/>
+                  <!-- <geom name="neck1_joint3" size="0.05" pos="2.9 0 3.83" mass="5"/> -->
+                  <geom type="mesh" friction="1.9 0.4 0.15" mesh="neck1"/>
+                  <!-- <site name="neck1_site" pos="2.9 0 3.83" size="0.01"/> -->
+                  <body name="skull">
+                    <joint name="skull_joint1" pos="3.334 0 3.69" axis="0 0 1" range="-.15 .15"/>
+                    <joint name="skull_joint2" pos="3.334 0 3.69" axis="0 1 0" range="-.25 1"/>
+                    <geom name="skull" type="mesh" friction="1.9 0.4 0.15" mesh="skull" mass="100"/>
+                    <!-- <site name="skull_site" pos="3.334 0 3.69" size="0.01"/> -->
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="tail1" pos="0 0 -3">
+        <joint name="tail1_joint1" pos="-1.5 0 3.3" axis="0 1 0" range="-0.36 0.36"/>
+        <joint name="tail1_joint2" pos="-1.5 0 3.3" axis="0 0 1" range="-0.5 0.5"/>
+        <geom name="tail1" type="mesh" friction="1.9 0.4 0.15" mesh="tail1" mass="100"/>
+        <!-- <site name="tail1_site" pos="-1.45 0 3.306" size="0.1"/> -->
+        <body name="tail2">
+          <joint name="tail2_joint1" pos="-2.29 0 3.25" axis="0 1 0" range="-0.36 0.36"/>
+          <joint name="tail2_joint2" pos="-2.29 0 3.25" axis="0 0 1" range="-0.5 0.5"/>
+          <geom name="tail2" type="mesh" friction="1.9 0.4 0.15" mesh="tail2" mass="100"/>
+          <!-- <site name="tail2_site" pos="-2.16 0 3.081" size="0.1"/> -->
+          <body name="tail3">
+            <joint name="tail3_joint1" pos="-3.2 0 3.17" axis="0 1 0" range="-0.36 0.36"/>
+            <joint name="tail3_joint2" pos="-3.2 0 3.17" axis="0 0 1" range="-0.5 0.5"/>
+            <geom name="tail3" type="mesh" friction="1.9 0.4 0.15" mesh="tail3" mass="100"/>
+            <!-- <site name="tail3_site" pos="-2.9 0 2.935" size="0.1"/> -->
+            <body name="tail4">
+              <joint name="tail4_joint1" pos="-4.1 0 3.195" axis="0 1 0" range="-0.36 0.36"/>
+              <joint name="tail4_joint2" pos="-4.1 0 3.195" axis="0 0 1" range="-0.36 0.36"/>
+              <geom name="tail4" type="mesh" friction="1.9 0.4 0.15" mesh="tail4"/>
+              <!-- <site name="tail4_site" pos="-3.733 0 2.788" size="0.1"/> -->
+              <body name="tail5">
+                <joint name="tail5_joint1" pos="-5.168 0 3.2" axis="0 1 0" range="-0.36 0.36"/>
+                <joint name="tail5_joint2" pos="-5.168 0 3.2" axis="0 0 1" range="-0.36 0.36"/>
+                <geom name="tail5" type="mesh" friction="1.9 0.4 0.15" mesh="tail5"/>
+                <!-- <site name="tail5_site" pos="-4.5 0 2.77" size="0.1"/> -->
+                <body name="tail6">
+                  <geom name="tail6" type="mesh" friction="1.9 0.4 0.15" mesh="tail6"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="femurL" pos="0 0 -3">
+        <joint name="femurL_hip_joint1" pos="-0.532 0.5 3.069" axis="1 0 0" range="-0.5 0.5"/>
+        <joint name="femurL_hip_joint2" pos="-0.532 0.5 3.069" axis="0 1 0" range="-1.57 1.57"/>
+        <geom name="femurL" type="mesh" friction="1.9 0.4 0.15" mesh="femurL"/>
+        <!-- <site name="femurL_hip_site" pos="-0.532 0.5 3" size="0.2"/> -->
+        <body name="tibiaL">
+          <joint name="tibiaL_knee_joint" pos="-0.399 0.5 1.948" axis="0 1 0" range="0.25 1.57"/>
+          <geom name="tibiaL" type="mesh" friction="1.9 0.4 0.15" mesh="tibiaL"/>
+          <!-- <site name="tibiaL_knee_site" pos="-0.399 0.5 1.948" size="0.2"/> -->
+          <body name="metatarsalL">
+            <joint name="metatarsalL_joint" pos="-0.612 0.5 0.811" axis="0 1 0" range="-1.6 0"/>
+            <geom name="metatarsalL_w" size="0.05" pos="-.55 0.5 0.1" mass="5" rgba="0 255 0 1"/>
+            <geom name="metatarsalL" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalL"/>
+            <!-- <site name="metatarsalL_site" pos="-0.612 0.5 0.811" size="0.15"/> -->
+            <body name="toe_3_1_L">
+              <joint name="toe_3_1_L" pos="-0.36 0.53 0.2" axis="0 1 0" range="0 .4"/>
+              <geom name="toe_3_1_L" type="mesh" friction="1.9 0.4 0.15" mesh="toe_3_1_L"/>
+              <geom name="toe_3_1_L_z" size="0.1" pos="-0.36 0.53 0.2" mass="5" rgba="0 255 0 1"/>
+              <geom name="toe_3_1_L_w" size="0.05" pos="0.21 0.53 0.14" mass="5" rgba="0 255 0 1"/>
+              <!-- <site name="toe_3_1_L_site" pos="-0.23 0.03 0.0166"/> -->
+              <body name="toe_2_1_L">
+                <joint name="toe_2_1_L" pos="-0.35 0.3895 0.2" axis="0 1 0" range="0 .4"/>
+                <geom name="toe_2_1_L" type="mesh" friction="1.9 0.4 0.15" mesh="toe_2_1_L"/>
+                <geom name="toe_2_1_L_z" size="0.05" pos="-0.06 0.16 0.14" mass="5" rgba="0 255 0 1"/>
+                <geom name="toe_2_1_L_w" size="0.05" pos="-0.35 0.3895 0.2" mass="5" rgba="0 255 0 1"/>
+                <!-- <site name="toe_2_1_L_site" pos="-0.35 0.3895 0.1677"/> -->
+                <body name="toe_4_1_L">
+                  <joint name="toe_4_1_L" pos="-0.297 0.64 0.2" axis="0 1 0" range="0 .4" damping="1"/>
+                  <geom name="toe_4_1_L" type="mesh" friction="1.9 0.4 0.15" mass="5" mesh="toe_4_1_L"/>
+                  <geom name="toe_4_1_L_z" size="0.05" pos="-0.297 0.64 0.2" mass="5" rgba="0 255 0 1"/>
+                  <geom name="toe_4_1_L_w" size="0.05" pos="0.05 0.88 0.16" mass="5" rgba="0 255 0 1"/>
+                  <!-- <site name="toe_4_1_L_site" pos="-0.343 0.6307 0.157"/> -->
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="femurR" pos="0 0 -3">
+        <joint name="femurR_hip_joint1" pos="-0.4454 -0.5 3" axis="1 0 0" range="-0.5 0.5"/>
+        <joint name="femurR_hip_joint2" pos="-0.4454 -0.5 3" axis="0 1 0" range="-1.57 1.57"/>
+        <geom name="femurR" type="mesh" friction="1.9 0.4 0.15" mesh="femurR"/>
+        <!-- <site name="femurR_hip_site" pos="-0.4454 -0.5 3" size="0.2"/> -->
+        <body name="tibiaR">
+          <joint name="tibiaR_knee_joint" pos="-0.385 -0.5 1.904" axis="0 1 0" range="0.25 1.57"/>
+          <geom name="tibiaR" type="mesh" friction="1.9 0.4 0.15" mesh="tibiaR"/>
+          <!-- <site name="tibiaR_knee_site" pos="-0.385 -0.5 1.904" size="0.2"/> -->
+          <body name="metatarsalR">
+            <joint name="metatarsalR_joint" pos="-0.559 -0.5 0.79" axis="0 1 0" range="-1.6 0"/>
+            <geom name="metatarsalR" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalR"/>
+            <geom name="metatarsalR_w" size="0.05" pos="-.56 -0.5 0.05" mass="5" rgba="1 0 0 0.5"/>/>
+            <!-- <site name="metatarsalR_site" pos="-0.559 -0.5 0.79" size="0.05"/> -->
+            <body name="toe_2_1_R">
+              <joint name="toe_2_1_R" pos="-0.342 -0.41 0.14" axis="0 1 0" range="0 .4" damping="1"/>
+              <geom name="toe_2_1_R" type="mesh" mesh="toe_2_1_R"/>
+              <geom name="toe_2_1_R_x" size="0.05" pos="-0.342 -0.41 0.14" mass="5" rgba="1 0 0 0.5"/>
+              <geom name="toe_2_1_R_w" size="0.05" pos="0.09 -0.18 0.09" mass="5" rgba="1 0 0 0.5"/>
+              <!-- <site name="toe_2_1_R_site" pos="-0.342 -0.509 0.118"/> -->
+            </body>
+            <body name="toe_3_1_R">
+              <joint name="toe_3_1_R" pos="-0.33 -0.53 0.15" axis="0 1 0" range="0 .4" damping="1"/>
+              <geom name="toe_3_1_R" type="mesh" mesh="toe_3_1_R"/>
+              <geom name="toe_3_1_R_x" size="0.1" pos="-0.33 -0.53 0.05" mass="5" rgba="1 0 0 0.5"/>
+              <geom name="toe_3_1_R_w" size="0.05" pos="0.21 -0.53 0.1" mass="5" rgba="1 0 0 0.5"/>
+              <!-- <site name="toe_3_1_R_site" pos="-0.368 -0.652 0.166"/> -->
+            </body>
+            <body name="toe_4_1_R">
+              <joint name="toe_4_1_R" pos="-0.3 -0.64 0.14" axis="0 1 0" range="0 .4" damping="0.1"/>
+              <geom name="toe_4_1_R" type="mesh" mass="5" mesh="toe_4_1_R"/>
+              <geom name="toe_4_1_R_x" size="0.05" pos="-0.3 -0.64 0.1" mass="5" rgba="1 0 0 0.5"/>
+              <geom name="toe_4_1_R_w" size="0.05" pos="0.09 -0.86 0.09" mass="5" rgba="1 0 0 0.5"/>
+              <!-- <site name="toe_4_1_R_site" pos="-0.336 -0.761 0.167"/> -->
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+   <general name="dummy_root_x" joint="root" gear="0"/>
+   <general name="torso3_joint1" joint="torso3_joint1" gear="2000"/>
+   <general name="torso3_joint2" joint="torso3_joint2" gear="5000"/>
+   <general name="torso2_joint1" joint="torso2_joint1" gear="5000"/>
+   <general name="torso2_joint2" joint="torso2_joint2" gear="5000"/>
+   <general name="torso1_joint1" joint="torso1_joint1" gear="4000"/>
+   <general name="torso1_joint2" joint="torso1_joint2" gear="4000"/>
+   <general name="neck3_joint1" joint="neck3_joint1" gear="2000"/>
+   <general name="neck3_joint2" joint="neck3_joint2" gear="2000"/>
+   <general name="neck2_joint1" joint="neck2_joint1" gear="2000"/>
+   <general name="neck2_joint2" joint="neck2_joint2" gear="2000"/>
+   <general name="neck1_joint1" joint="neck1_joint1" gear="2000"/>
+   <general name="neck1_joint2" joint="neck1_joint2" gear="2000"/>
+   <general name="skull_joint1" joint="skull_joint1" gear="2000"/>
+   <general name="skull_joint2" joint="skull_joint2" gear="2000"/>
+   <general name="tail1_joint1" joint="tail1_joint1" gear="2000"/>
+   <general name="tail1_joint2" joint="tail1_joint2" gear="2000"/>
+   <general name="tail2_joint1" joint="tail2_joint1" gear="1500"/>
+   <general name="tail2_joint2" joint="tail2_joint2" gear="1500"/>
+   <general name="tail3_joint1" joint="tail3_joint1" gear="1500"/>
+   <general name="tail3_joint2" joint="tail3_joint2" gear="1500"/>
+   <general name="tail4_joint1" joint="tail4_joint1" gear="0"/>
+   <general name="tail4_joint2" joint="tail4_joint2" gear="0"/>
+   <general name="tail5_joint1" joint="tail5_joint1" gear="0"/>
+   <general name="tail5_joint2" joint="tail5_joint2" gear="0"/>
+   <general name="femurL_hip_joint1" joint="femurL_hip_joint1" gear="4000"/>
+   <general name="femurL_hip_joint2" joint="femurL_hip_joint2" gear="4000"/>
+   <general name="tibiaL_knee_joint" joint="tibiaL_knee_joint" gear="4000"/>
+   <general name="metatarsalL_joint" joint="metatarsalL_joint" gear="4000"/>
+   <general name="toe_3_1_L" joint="toe_3_1_L" gear="2000"/>
+   <general name="toe_2_1_L" joint="toe_2_1_L" gear="2000"/>
+   <general name="toe_4_1_L" joint="toe_4_1_L" gear="2000"/>
+   <general name="femurR_hip_joint1" joint="femurR_hip_joint1" gear="4000"/>
+   <general name="femurR_hip_joint2" joint="femurR_hip_joint2" gear="4000"/>
+   <general name="tibiaR_knee_joint" joint="tibiaR_knee_joint" gear="4000"/>
+   <general name="metatarsalR_joint" joint="metatarsalR_joint" gear="4000"/>
+   <general name="toe_2_1_R" joint="toe_2_1_R" gear="2000"/>
+   <general name="toe_3_1_R" joint="toe_3_1_R" gear="2000"/>
+   <general name="toe_4_1_R" joint="toe_4_1_R" gear="2000"/>
+  </actuator>
+</mujoco>
