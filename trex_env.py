@@ -384,7 +384,7 @@ class TRexEnv:
         if v < 0.5:
             total_reward += -10
             
-        elif 1.5<v <= 2.5
+        elif 1.5<v <= 2.5:
             # Linear ramp: 50 points at v=0.15, 250 points at v=1.5
             t = (v - 0.5) / (target_v - 0.5)  # 0.0 to 1.0
             # total_reward += 50 + 200 * t
