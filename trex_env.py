@@ -384,23 +384,26 @@ class TRexEnv:
         if v < 0.5:
             total_reward += -10
             
-        elif v <= target_v:
+        elif 1.5<v <= 2.5
             # Linear ramp: 50 points at v=0.15, 250 points at v=1.5
             t = (v - 0.5) / (target_v - 0.5)  # 0.0 to 1.0
-            total_reward += 50 + 200 * t
+            # total_reward += 50 + 200 * t
+            total_reward +=100
 
-        # Illegal contact penalty — targets hip bracing specifically
+        # # Illegal contact penalty — targets hip bracing specifically
         for i in range(self.data.ncon):
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
             if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia"]):
-                total_reward -= 10.0
-            if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso"]):
-                total_reward -= 10.0
+                total_reward -= 5.0
+        #     if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso"]):
+        #         total_reward -= 10.0
 
         if skull_pos[0] < torso_pos[0]:
             total_reward += -100
+
+        total_reward += self.index*100
 
         self.bonus += total_reward
 
