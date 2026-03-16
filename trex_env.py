@@ -367,8 +367,8 @@ class TRexEnv:
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
         contact_reward = self._compute_contact_reward() * 7
-        balance_reward = self._compute_dynamic_locomotion_reward() * 3
-        balance_reward += self._compute_stride_regularization(action) * 1.5
+        balance_reward = self._compute_dynamic_locomotion_reward() * 4
+        balance_reward += self._compute_stride_regularization(action) * 2
 
         self.skull_score = balance_reward
 
@@ -384,11 +384,11 @@ class TRexEnv:
         if v < 0.5:
             total_reward += -10
             
-        elif 1.5<v <= 2.5:
+        elif 1.5< v <= 2.5:
             # Linear ramp: 50 points at v=0.15, 250 points at v=1.5
-            t = (v - 0.5) / (target_v - 0.5)  # 0.0 to 1.0
+            # t = (v - 0.5) / (target_v - 0.5)  # 0.0 to 1.0
             # total_reward += 50 + 200 * t
-            total_reward += 100
+            total_reward += 50
 
         # # # Illegal contact penalty — targets hip bracing specifically
         # for i in range(self.data.ncon):
