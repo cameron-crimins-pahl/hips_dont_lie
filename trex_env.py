@@ -367,8 +367,8 @@ class TRexEnv:
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
         contact_reward = self._compute_contact_reward() * 8
-        balance_reward = self._compute_dynamic_locomotion_reward() * 3
-        balance_reward += self._compute_stride_regularization(action) * 4
+        balance_reward = self._compute_dynamic_locomotion_reward() * 4
+        balance_reward += self._compute_stride_regularization(action) * 2.5
 
         self.skull_score = balance_reward
 
@@ -398,7 +398,7 @@ class TRexEnv:
         total_reward += 2.0 * (self.index + 1)
 
         if v > .15:
-            total_reward += 25
+            total_reward +=100
         # elif 0.99 < v < 3:
         #     total_reward += 50
         else:
