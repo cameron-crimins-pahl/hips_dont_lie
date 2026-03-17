@@ -366,30 +366,52 @@ class TRexEnv:
         
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
-        contact_reward = self._compute_contact_reward() * 7
-        balance_reward = self._compute_dynamic_locomotion_reward() * 4
-        balance_reward += self._compute_stride_regularization(action) * 2
+        contact_reward = self._compute_contact_reward() * 8
+        balance_reward = self._compute_dynamic_locomotion_reward() * 3
+        balance_reward += self._compute_stride_regularization(action) * 4
 
         self.skull_score = balance_reward
 
         total_reward = contact_reward + balance_reward + head_forward_reward
+
+       if hip_pos[2]<2:
+            total_reward += -10.0 * (0.3 - hip_pos[2])**2
+
+        """next + points for 3 toes to contact each print
+        add torso1 actuator and 1 more tail act
+        then
+        adjust flex of skull joint
+        then penalize skull for left/right /up/down
+        amplify smoothness reward"""
+
 
         hip_x = hip_pos[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
         forward_delta = hip_x - last_hip_x
         self.last_hip_x = hip_x
 
-        target_v = 2
+        if forward_delta > 0:
+            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
+        else:
+            total_reward += 25.0 * forward_delta   # lighter penalty for drifting back
 
-        if v < 0.5:
+        total_reward += 2.0 * (self.index + 1)
+
+        if v > .15:
+            total_reward += 25
+        # elif 0.99 < v < 3:
+        #     total_reward += 50
+        else:
             total_reward += -10
-            
-        elif 1.5< v <= 2.5:
-            # Linear ramp: 50 points at v=0.15, 250 points at v=1.5
-            # t = (v - 0.5) / (target_v - 0.5)  # 0.0 to 1.0
-            # total_reward += 50 + 200 * t
-            total_reward += 50
 
+        if abs(skull_pos[1])> 2:
+            total_reward += -10
+
+        # if the skull is BEHIND the first torso then minus 100
+        if skull_pos[0] < torso_pos[0]:
+            total_reward += -100
+
+        self.bonus += total_reward
         # # # Illegal contact penalty — targets hip bracing specifically
         # for i in range(self.data.ncon):
         #     c = self.data.contact[i]
@@ -399,14 +421,6 @@ class TRexEnv:
         #         total_reward -= 5.0
         #     if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso"]):
         #         total_reward -= 10.0
-
-        if skull_pos[0] < torso_pos[0]:
-            total_reward += -10
-
-        total_reward += self.index+1 *100
-
-        self.bonus += total_reward
-
         return total_reward
 
     def _is_done(self):
