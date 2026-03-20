@@ -24,6 +24,7 @@ class TRexEnv:
         self.viewer = None
         self.dist_to_footprint = 0
         self.footprint_score = 0
+        self.total_env_steps = 0
         
         # Define observation and action spaces
         self._get_obs()
@@ -143,6 +144,7 @@ class TRexEnv:
         return np.zeros(3)
 
     def step(self, action):
+        self.total_env_steps += 1
         self.data.ctrl[:] = action
         for _ in range(10):
             mujoco.mj_step(self.model, self.data)
@@ -336,21 +338,6 @@ class TRexEnv:
 
         return float(reg_reward)
 
-    def _compute_tray_of_water_reward(self):
-        skull_xmat = self.data.geom_xmat[self.model.geom("skull").id].reshape(3, 3)
-        local_forward = skull_xmat[:, 2]
-        local_up = skull_xmat[:, 1]
-        world_forward = np.array([1, 0, 0])
-        world_up = np.array([0, 0, 1])
-        forward_alignment = np.dot(local_forward, world_forward)
-        up_alignment = np.dot(local_up, world_up)
-        forward_penalty = 2.0 * (1.0 - forward_alignment)**2
-        up_penalty = 5.0 * (1.0 - up_alignment)**2
-        total_penalty = forward_penalty + up_penalty
-        if up_alignment < 0.7 or forward_alignment < 0.7:
-            total_penalty += 10.0
-        return -float(total_penalty)
-
     def _compute_reward(self, action):
         v = self.data.qvel[0]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
@@ -366,9 +353,15 @@ class TRexEnv:
         
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
+        smoothness_weight = np.clip(
+            (total_env_steps - 10000000) / 5000000,
+            2.5,  # minimum — no penalty before 12M steps
+            5.5  # maximum — full weight after 10M steps
+            )
+
         contact_reward = self._compute_contact_reward() * 8
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
-        balance_reward += self._compute_stride_regularization(action) * 2.5
+        balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
         self.skull_score = balance_reward
 
@@ -397,7 +390,7 @@ class TRexEnv:
 
         total_reward += 2.0 * (self.index + 1)
 
-        if v > .15:
+        if 2.5 > v > .15:
             total_reward +=100
         # elif 0.99 < v < 3:
         #     total_reward += 50

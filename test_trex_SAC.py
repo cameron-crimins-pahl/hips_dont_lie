@@ -407,7 +407,7 @@ def train_trex():
 
     try:
         model.learn(
-            total_timesteps=20000000,
+            total_timesteps=40000000,
             callback=[video_callback, eval_callback],
             reset_num_timesteps=True,
             progress_bar=True
