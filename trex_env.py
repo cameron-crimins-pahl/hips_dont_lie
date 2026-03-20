@@ -354,7 +354,7 @@ class TRexEnv:
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
         smoothness_weight = np.clip(
-            (total_env_steps - 10000000) / 5000000,
+            (self.total_env_steps - 10000000) / 5000000,
             2.5,  # minimum — no penalty before 12M steps
             5.5  # maximum — full weight after 10M steps
             )
