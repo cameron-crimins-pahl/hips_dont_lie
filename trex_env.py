@@ -375,19 +375,19 @@ class TRexEnv:
                 stance_on_print = True
                 break
 
-    if stance_on_print:
-        self.stance_contact_timer[stance_side] += dt
-        # Reward proportional to dwell time, up to the target duration
-        dwell_progress = min(self.stance_contact_timer[stance_side] / self.dwell_target, 1.0)
-        reward += 50.0 * dwell_progress
-        # Bonus for completing a full dwell
-        if self.stance_contact_timer[stance_side] >= self.dwell_target:
-            reward += 100.0
-    else:
-        # Reset timer if foot leaves the print
-        self.stance_contact_timer[stance_side] = 0.0
+        if stance_on_print:
+            self.stance_contact_timer[stance_side] += dt
+            # Reward proportional to dwell time, up to the target duration
+            dwell_progress = min(self.stance_contact_timer[stance_side] / self.dwell_target, 1.0)
+            reward += 50.0 * dwell_progress
+            # Bonus for completing a full dwell
+            if self.stance_contact_timer[stance_side] >= self.dwell_target:
+                reward += 100.0
+        else:
+            # Reset timer if foot leaves the print
+            self.stance_contact_timer[stance_side] = 0.0
 
-    return float(reward)
+        return float(reward)
 
     def _compute_reward(self, action):
         v = self.data.qvel[0]
