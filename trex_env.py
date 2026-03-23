@@ -407,7 +407,7 @@ class TRexEnv:
         smoothness_weight  =2.5
 
         if self.total_env_steps > 20000000:
-            smoothness_weight 2.75
+            smoothness_weight=2.75
 
         contact_reward = self._compute_contact_reward() * 8
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
