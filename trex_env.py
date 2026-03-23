@@ -25,8 +25,7 @@ class TRexEnv:
         self.dist_to_footprint = 0
         self.footprint_score = 0
         self.total_env_steps = 0
-        self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
-        self.dwell_target = 0.6  
+        self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         
         # Define observation and action spaces
         self._get_obs()
@@ -342,53 +341,6 @@ class TRexEnv:
 
         return float(reg_reward)
 
-
-    def _compute_dwell_reward(self):
-        reward = 0.0
-        dt = self.model.opt.timestep * 10  # x10 because you run 10 physics steps per env step
-
-        footprints = [
-            (self.data.geom_xpos[self.model.geom(f"footprint{i}").id],
-            "Left" if i % 2 == 1 else "Right")
-            for i in range(1, 14)
-        ]
-
-        # The STANCE foot is the opposite of the current swing foot
-        _, target_side = footprints[self.index]
-        stance_side = "Right" if target_side == "Left" else "Left"
-
-        stance_toe_names = self.left_toe_names if stance_side == "Left" else self.right_toe_names
-
-        # Check if stance foot is in contact with its completed footprint
-        # (the one BEFORE current index)
-        last_fp_index = max(self.index - 1, 0)
-        last_fp_id = self.model.geom(f"footprint{last_fp_index + 1}").id
-
-        stance_on_print = False
-        for i in range(self.data.ncon):
-            c = self.data.contact[i]
-            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-            is_contact = (g1 in stance_toe_names and c.geom2 == last_fp_id) or \
-                        (c.geom1 == last_fp_id and g2 in stance_toe_names)
-            if is_contact:
-                stance_on_print = True
-                break
-
-        if stance_on_print:
-            self.stance_contact_timer[stance_side] += dt
-            # Reward proportional to dwell time, up to the target duration
-            dwell_progress = min(self.stance_contact_timer[stance_side] / self.dwell_target, 1.0)
-            reward += 100.0 * dwell_progress
-            # Bonus for completing a full dwell
-            if self.stance_contact_timer[stance_side] > self.dwell_target+.15:
-                reward += -100.0
-        else:
-            # Reset timer if foot leaves the print
-            self.stance_contact_timer[stance_side] = 0.0
-
-        return float(reward)
-
     def _compute_reward(self, action):
         v = self.data.qvel[0]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
@@ -440,7 +392,7 @@ class TRexEnv:
 
         total_reward += 2.0 * (self.index + 1)
 
-        if 2.5 > v > .15:
+        if 2 > v > .15:
             total_reward +=100
         # elif 0.99 < v < 3:r
         #     total_reward += 50
@@ -449,10 +401,6 @@ class TRexEnv:
 
         if abs(skull_pos[1])> 1:
             total_reward += -25
-
-        dwell_reward = self._compute_dwell_reward()
-
-        total_reward += dwell_reward
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
