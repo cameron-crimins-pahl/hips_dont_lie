@@ -448,9 +448,9 @@ class TRexEnv:
             total_reward += -10
 
         if abs(skull_pos[1])> 1:
-            total_reward += -50
+            total_reward += -25
 
-        dwell_reward = self._compute_dwell_reward()*2
+        dwell_reward = self._compute_dwell_reward()
 
         total_reward += dwell_reward
 
