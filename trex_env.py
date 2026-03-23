@@ -25,6 +25,8 @@ class TRexEnv:
         self.dist_to_footprint = 0
         self.footprint_score = 0
         self.total_env_steps = 0
+        self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
+        self.dwell_target = 0.6  
         
         # Define observation and action spaces
         self._get_obs()
@@ -109,6 +111,7 @@ class TRexEnv:
         return np.nan_to_num(self.observation, 0.0)
     
     def reset(self):
+        self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
         mujoco.mj_resetData(self.model, self.data)
         self.data.qvel[:] = 0.0
         mujoco.mj_forward(self.model, self.data)
@@ -310,6 +313,7 @@ class TRexEnv:
         return float(lead_reward + velocity_reward)
 
     def _compute_stride_regularization(self, current_action):
+
         reg_reward = 0.0
         if hasattr(self, "last_action"):
             action_diff = np.linalg.norm(current_action - self.last_action)
@@ -338,6 +342,53 @@ class TRexEnv:
 
         return float(reg_reward)
 
+
+    def _compute_dwell_reward(self):
+        reward = 0.0
+        dt = self.model.opt.timestep * 10  # x10 because you run 10 physics steps per env step
+
+        footprints = [
+            (self.data.geom_xpos[self.model.geom(f"footprint{i}").id],
+            "Left" if i % 2 == 1 else "Right")
+            for i in range(1, 14)
+        ]
+
+        # The STANCE foot is the opposite of the current swing foot
+        _, target_side = footprints[self.index]
+        stance_side = "Right" if target_side == "Left" else "Left"
+
+        stance_toe_names = self.left_toe_names if stance_side == "Left" else self.right_toe_names
+
+        # Check if stance foot is in contact with its completed footprint
+        # (the one BEFORE current index)
+        last_fp_index = max(self.index - 1, 0)
+        last_fp_id = self.model.geom(f"footprint{last_fp_index + 1}").id
+
+        stance_on_print = False
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+            is_contact = (g1 in stance_toe_names and c.geom2 == last_fp_id) or \
+                        (c.geom1 == last_fp_id and g2 in stance_toe_names)
+            if is_contact:
+                stance_on_print = True
+                break
+
+    if stance_on_print:
+        self.stance_contact_timer[stance_side] += dt
+        # Reward proportional to dwell time, up to the target duration
+        dwell_progress = min(self.stance_contact_timer[stance_side] / self.dwell_target, 1.0)
+        reward += 50.0 * dwell_progress
+        # Bonus for completing a full dwell
+        if self.stance_contact_timer[stance_side] >= self.dwell_target:
+            reward += 100.0
+    else:
+        # Reset timer if foot leaves the print
+        self.stance_contact_timer[stance_side] = 0.0
+
+    return float(reward)
+
     def _compute_reward(self, action):
         v = self.data.qvel[0]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
@@ -353,11 +404,10 @@ class TRexEnv:
         
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
-        smoothness_weight = np.clip(
-            (self.total_env_steps - 10000000) / 5000000,
-            2.5,  # minimum — no penalty before 12M steps
-            5.5  # maximum — full weight after 10M steps
-            )
+        smoothness_weight  =2.5
+
+        if self.total_env_steps > 20000000:
+            smoothness_weight 2.75
 
         contact_reward = self._compute_contact_reward() * 8
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
@@ -392,13 +442,17 @@ class TRexEnv:
 
         if 2.5 > v > .15:
             total_reward +=100
-        # elif 0.99 < v < 3:
+        # elif 0.99 < v < 3:r
         #     total_reward += 50
         else:
             total_reward += -10
 
-        if abs(skull_pos[1])> 2:
-            total_reward += -10
+        if abs(skull_pos[1])> 1:
+            total_reward += -50
+
+        dwell_reward = self._compute_dwell_reward()*2
+
+        total_reward += dwell_reward
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
