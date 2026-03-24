@@ -392,10 +392,12 @@ class TRexEnv:
 
         total_reward += 2.0 * (self.index + 1)
 
-        if 2.5 > v > .15:
+        if 1.5 > v > .15:
             total_reward +=100
-        # elif 0.99 < v < 3:r
-        #     total_reward += 50
+        elif 1.5 < v < 3:
+
+            total_reward += 50
+            
         else:
             total_reward += -10
 
