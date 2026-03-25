@@ -343,6 +343,7 @@ class TRexEnv:
 
     def _compute_reward(self, action):
         v = self.data.qvel[0]
+        tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
 
         head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
@@ -397,7 +398,7 @@ class TRexEnv:
         elif 1.5 < v < 3:
 
             total_reward += 50
-            
+
         else:
             total_reward += -10
 
@@ -409,15 +410,15 @@ class TRexEnv:
             total_reward += -100
 
         self.bonus += total_reward
-        # # # Illegal contact penalty — targets hip bracing specifically
-        # for i in range(self.data.ncon):
-        #     c = self.data.contact[i]
-        #     g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-        #     g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-        #     if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia"]):
-        #         total_reward -= 5.0
-        #     if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso"]):
-        #         total_reward -= 10.0
+        # BAD TOUCHING
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward -= 5.0
+            # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
+            #     total_reward -= 2.5
         return total_reward
 
     def _is_done(self):
