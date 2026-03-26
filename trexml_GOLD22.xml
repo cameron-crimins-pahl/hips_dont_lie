@@ -1,5 +1,5 @@
 <mujoco model="t-rex">
-  <compiler angle="radian" meshdir="/Users/cameronpahl/projects/HIPS_DONT_LIE/trex/stl/"/>
+  <compiler angle="radian" meshdir="stl/"/>
 
   <option timestep="0.005" tolerance="1e-06" integrator="RK4" jacobian="dense" iterations="150" noslip_iterations="10"/>
 
@@ -182,8 +182,8 @@
         </body>
       </body>
       <body name="femurL" pos="0 0 -3">
-        <joint name="femurL_hip_joint1" pos="-0.65 0.37 3.1" axis="1 0 0" range="-0.5 0.5"/>
-        <joint name="femurL_hip_joint2" pos="-0.65 0.37 3.1" axis="0 1 0" range="-1.57 1.57"/>
+        <joint name="femurL_hip_joint1" pos="-0.65 0.5 3.1" axis="1 0 0" range="-0.5 0.5"/>
+        <joint name="femurL_hip_joint2" pos="-0.65 0.5 3.1" axis="0 1 0" range="-1.57 1.57"/>
         <geom name="femurL" type="mesh" friction="1.9 0.4 0.15" mesh="femurL"/>
         <!-- <site name="femurL_hip_site" pos="-0.532 0.5 3" size="0.2"/> -->
         <body name="tibiaL">
@@ -220,8 +220,8 @@
         </body>
       </body>
       <body name="femurR" pos="0 0 -3">
-        <joint name="femurR_hip_joint1" pos="-0.65 -0.37 3.1" axis="1 0 0" range="-0.5 0.5"/>
-        <joint name="femurR_hip_joint2" pos="-0.65 -0.37 3.1" axis="0 1 0" range="-1.57 1.57"/>
+        <joint name="femurR_hip_joint1" pos="-0.65 -0.5 3.1" axis="1 0 0" range="-0.5 0.5"/>
+        <joint name="femurR_hip_joint2" pos="-0.65 -0.5 3.1" axis="0 1 0" range="-1.57 1.57"/>
         <geom name="femurR" type="mesh" friction="1.9 0.4 0.15" mesh="femurR"/>
         <!-- <site name="femurR_hip_site" pos="-0.4454 -0.5 3" size="0.2"/> -->
         <body name="tibiaR">
