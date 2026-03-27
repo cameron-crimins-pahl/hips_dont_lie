@@ -387,15 +387,15 @@ class TRexEnv:
         self.last_hip_x = hip_x
 
         if forward_delta > 0:
-            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 200.0 * forward_delta   # ~3 pts/step while moving forward
         else:
-            total_reward += 25.0 * forward_delta   # lighter penalty for drifting back
+            total_reward += 50.0 * forward_delta   # lighter penalty for drifting back
 
         total_reward += 2.0 * (self.index + 1)
 
         if 1.5 > v > .15:
             total_reward +=100
-        elif 1.5 < v < 3:
+        elif 1.5 < v < 2.5:
 
             total_reward += 50
 
