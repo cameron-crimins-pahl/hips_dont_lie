@@ -357,12 +357,12 @@ class TRexEnv:
         
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
-        smoothness_weight  =2.5
+        smoothness_weight  =2.25
 
         if self.total_env_steps > 20000000:
             smoothness_weight=2.75
 
-        contact_reward = self._compute_contact_reward() * 8
+        contact_reward = self._compute_contact_reward() * 8.5
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -389,13 +389,13 @@ class TRexEnv:
         if forward_delta > 0:
             total_reward += 200.0 * forward_delta   # ~3 pts/step while moving forward
         else:
-            total_reward += 50.0 * forward_delta   # lighter penalty for drifting back
+            total_reward += 75.0 * forward_delta   # lighter penalty for drifting back
 
         total_reward += 2.0 * (self.index + 1)
 
         if 1.5 > v > .15:
             total_reward +=100
-        elif 1.5 < v < 2.5:
+        elif 1.5 < v < 3:
 
             total_reward += 50
 
