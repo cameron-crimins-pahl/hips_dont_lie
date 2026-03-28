@@ -357,12 +357,15 @@ class TRexEnv:
         
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
-        smoothness_weight  =2.25
+        smoothness_weight  =2.5
 
-        if self.total_env_steps > 20000000:
+        if self.total_env_steps > 10000000:
             smoothness_weight=2.75
 
-        contact_reward = self._compute_contact_reward() * 8.5
+        if self.total_env_steps > 20000000:
+            smoothness_weight=3
+
+        contact_reward = self._compute_contact_reward() * 9
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -387,9 +390,9 @@ class TRexEnv:
         self.last_hip_x = hip_x
 
         if forward_delta > 0:
-            total_reward += 200.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
         else:
-            total_reward += 75.0 * forward_delta   # lighter penalty for drifting back
+            total_reward += 255.0 * forward_delta   # lighter penalty for drifting back
 
         total_reward += 2.0 * (self.index + 1)
 
@@ -407,7 +410,7 @@ class TRexEnv:
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -100
+            total_reward += -10
 
         self.bonus += total_reward
         # BAD TOUCHING
