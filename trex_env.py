@@ -17,6 +17,7 @@ class TRexEnv:
         self.data = mujoco.MjData(self.model)
         self.xml_path = xml_path
         
+        
         # Environment parameters
         self.step_limit = 1000
         self.current_step = 0
@@ -26,12 +27,14 @@ class TRexEnv:
         self.footprint_score = 0
         self.total_env_steps = 0
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
+        self.low_velocity_steps = 0
         
         # Define observation and action spaces
         self._get_obs()
         self.observation_size = self.observation.shape[0]
         self.action_size = self.model.nu
         self.last_hip_x = 0.0
+        self.last_skull_y = 0.0
 
         self.head_forward_vector = [0, 0, 3]
         self.max_torque = 0
@@ -68,6 +71,9 @@ class TRexEnv:
             self.last_hip_x = 0
         if not hasattr(self, "index"):
             self.index = 0
+
+        if not hasattr(self, self.last_skull_y):
+            self.last_skull_y = 0.0
 
         if not hasattr(self, "footprints"):
             self.footprints = [
@@ -122,6 +128,7 @@ class TRexEnv:
         self.chain_score = 0.0
         self.dist_to_footprint = 0
         self.last_hip_x = 0.0
+        self.last_skull_y = 0.0
         return self._get_obs()
 
     def _is_unstable(self):
@@ -350,7 +357,8 @@ class TRexEnv:
         self.head_forward_vector = head_forward_vec
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
-        head_forward_reward = 3 * max(head_align, 0.0)
+
+        head_forward_reward = 4 * max(head_align, 0.0)
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
@@ -383,6 +391,12 @@ class TRexEnv:
         then penalize skull for left/right /up/down
         amplify smoothness reward"""
 
+        skull_y = skull_pos[1]
+        last_skull_y = getattr(self, "last_skull_y", skull_y)
+        vertical_delta = skull_y - last_skull_y 
+        self.last_skull_y = skull_y
+
+        total_reward += -abs(vertical_delta)*3
 
         hip_x = hip_pos[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
@@ -396,8 +410,17 @@ class TRexEnv:
 
         total_reward += 2.0 * (self.index + 1)
 
+        
+
+        #  i wonder if I should make it die if foreward veloc
+        #  is stationary for like 1 second
+        #  if they were like birds maybe they had a stopping phase
+        # but first I need to increase the penalty if the skill isq off midline
+
         if 1.5 > v > .15:
+
             total_reward +=100
+
         elif 1.5 < v < 3:
 
             total_reward += 50
@@ -405,7 +428,7 @@ class TRexEnv:
         else:
             total_reward += -10
 
-        if abs(skull_pos[1])> 1:
+        if abs(skull_pos[1]) > .2:
             total_reward += -25
 
         # if the skull is BEHIND the first torso then minus 100
@@ -431,10 +454,20 @@ class TRexEnv:
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
-        if self.current_step > 50:
+        if self.current_step > 20:
             v = self.data.qvel[0]
+
             if v < 0.05:
-                return True
+
+                self.low_velocity_steps = self.low_velocity_steps + 1
+
+                if self.low_velocity_steps > 4:
+
+                    return True
+
+            else:
+                self.low_velocity_steps = 0
+
             for i in range(self.data.ncon):
                 contact = self.data.contact[i]
                 geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
