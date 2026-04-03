@@ -72,7 +72,7 @@ class TRexEnv:
         if not hasattr(self, "index"):
             self.index = 0
 
-        if not hasattr(self, self.last_skull_y):
+        if not hasattr(self, "last_skull_y"):
             self.last_skull_y = 0.0
 
         if not hasattr(self, "footprints"):
