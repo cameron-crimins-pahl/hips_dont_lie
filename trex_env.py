@@ -362,16 +362,27 @@ class TRexEnv:
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
-        
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
         smoothness_weight  =2.5
+
+        if self.total_env_steps >8000000:
+            skull_y = skull_pos[1]
+            last_skull_y = getattr(self, "last_skull_y", skull_y)
+            vertical_delta = skull_y - last_skull_y 
+            self.last_skull_y = skull_y
+            total_reward += -abs(vertical_delta)
 
         if self.total_env_steps > 10000000:
             smoothness_weight=2.75
 
         if self.total_env_steps > 20000000:
             smoothness_weight=3
+            skull_y = skull_pos[1]
+            last_skull_y = getattr(self, "last_skull_y", skull_y)
+            vertical_delta = skull_y - last_skull_y 
+            self.last_skull_y = skull_y
+            total_reward += -abs(vertical_delta)*2
 
         contact_reward = self._compute_contact_reward() * 7
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
@@ -390,13 +401,6 @@ class TRexEnv:
         adjust flex of skull joint
         then penalize skull for left/right /up/down
         amplify smoothness reward"""
-
-        skull_y = skull_pos[1]
-        last_skull_y = getattr(self, "last_skull_y", skull_y)
-        vertical_delta = skull_y - last_skull_y 
-        self.last_skull_y = skull_y
-
-        total_reward += -abs(vertical_delta)*3
 
         hip_x = hip_pos[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
