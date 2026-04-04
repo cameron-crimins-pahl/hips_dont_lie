@@ -462,11 +462,11 @@ class TRexEnv:
 
             if v < 0.05:
 
-                self.low_velocity_steps = self.low_velocity_steps + 1
+                # self.low_velocity_steps = self.low_velocity_steps + 1
 
-                if self.low_velocity_steps > 3:
+                # if self.low_velocity_steps > 3:
 
-                    return True
+                return True
 
             else:
                 self.low_velocity_steps = 0
