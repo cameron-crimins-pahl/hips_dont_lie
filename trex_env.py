@@ -358,7 +358,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
 
-        head_forward_reward = 4 * max(head_align, 0.0)
+        head_forward_reward = 3 * max(head_align, 0.0)
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
@@ -375,6 +375,8 @@ class TRexEnv:
 
         if self.total_env_steps > 10000000:
             smoothness_weight=2.75
+            if abs(skull_pos[1]) > .25:
+                total_reward += -25
 
         if self.total_env_steps > 20000000:
             smoothness_weight=3
@@ -432,9 +434,6 @@ class TRexEnv:
         else:
             total_reward += -10
 
-        if abs(skull_pos[1]) > .2:
-            total_reward += -25
-
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
             total_reward += -50
@@ -458,14 +457,14 @@ class TRexEnv:
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
-        if self.current_step > 20:
+        if self.current_step > 50:
             v = self.data.qvel[0]
 
             if v < 0.05:
 
                 self.low_velocity_steps = self.low_velocity_steps + 1
 
-                if self.low_velocity_steps > 4:
+                if self.low_velocity_steps > 3:
 
                     return True
 
