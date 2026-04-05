@@ -7,9 +7,6 @@ import random
 
 np.random.seed(42)
 
-# xml_path is now passed in at construction time — see config.py
-
-
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
         # Load the model
@@ -166,8 +163,7 @@ class TRexEnv:
     
     def render(self):
         """
-        Passive viewer is only available when running locally with a display.
-        On ORCA (headless), use render_mode='rgb_array' via TRexGymWrapper instead.
+        On ORCA  use render_mode='rgb_array' via TRexGymWrapper 
         """
         if self.render_mode == 'human':
             if self.viewer is None and hasattr(mujoco, 'viewer'):
@@ -386,7 +382,7 @@ class TRexEnv:
             self.last_skull_y = skull_y
             total_reward += -abs(vertical_delta)*2
 
-        contact_reward = self._compute_contact_reward() * 7.5
+        contact_reward = self._compute_contact_reward() * 6
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
