@@ -386,7 +386,7 @@ class TRexEnv:
             self.last_skull_y = skull_y
             total_reward += -abs(vertical_delta)*2
 
-        contact_reward = self._compute_contact_reward() * 7
+        contact_reward = self._compute_contact_reward() * 7.5
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -432,11 +432,11 @@ class TRexEnv:
             total_reward += 50
 
         else:
-            total_reward += -10
+            total_reward += -25
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -50
+            total_reward += -25
 
         self.bonus += total_reward
         # BAD TOUCHING
