@@ -363,7 +363,7 @@ class TRexEnv:
         smoothness_weight  = 2.5
 
         if self.total_env_steps >8000000:
-            skull_y = skull_pos[1]
+            skull_y = skull_pos[2]
             last_skull_y = getattr(self, "last_skull_y", skull_y)
             vertical_delta = skull_y - last_skull_y 
             self.last_skull_y = skull_y
@@ -391,7 +391,7 @@ class TRexEnv:
         total_reward = contact_reward + balance_reward + head_forward_reward
 
         if hip_pos[2]<2:
-            total_reward += -5.0 * (0.3 - hip_pos[2])**2
+            total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
         """next + points for 3 toes to contact each print
         add torso1 actuator and 1 more tail act
@@ -421,11 +421,11 @@ class TRexEnv:
 
         if 1.5 > v > .15:
 
-            total_reward +=100
+            total_reward +=75
 
         elif 1.5 < v < 3:
 
-            total_reward += 50
+            total_reward += 150
 
         else:
             total_reward += -50
