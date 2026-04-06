@@ -421,11 +421,11 @@ class TRexEnv:
 
         if 1.5 > v > .15:
 
-            total_reward +=100
+            total_reward += 50
 
         elif 1.5 < v < 3:
 
-            total_reward += 50
+            total_reward += 100
 
         else:
             total_reward += 5
