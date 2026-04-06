@@ -406,11 +406,11 @@ class TRexEnv:
         self.last_hip_x = hip_x
 
         if forward_delta > 0:
-            total_reward += 200.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
         else:
             total_reward += 25.0 * forward_delta   # lighter penalty for drifting back
 
-        total_reward += 2.0 * (self.index + 1)
+        # total_reward += 2.0 * (self.index + 1)
 
         
 
@@ -421,18 +421,18 @@ class TRexEnv:
 
         if 1.5 > v > .15:
 
-            total_reward += 50
+            total_reward +=100
 
         elif 1.5 < v < 3:
 
-            total_reward += 100
+            total_reward += 50
 
         else:
-            total_reward += 5
+            total_reward += -50
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -25
+            total_reward += -50
 
         self.bonus += total_reward
         # BAD TOUCHING
