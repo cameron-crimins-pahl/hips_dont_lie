@@ -71,6 +71,8 @@ class TRexEnv:
 
         if not hasattr(self, "last_skull_y"):
             self.last_skull_y = 0.0
+        if not hasattr(self, "last_skull_z"):
+            self.last_skull_z = 0.0
 
         if not hasattr(self, "footprints"):
             self.footprints = [
@@ -126,6 +128,7 @@ class TRexEnv:
         self.dist_to_footprint = 0
         self.last_hip_x = 0.0
         self.last_skull_y = 0.0
+        self.last_skull_z = 0.0
         return self._get_obs()
 
     def _is_unstable(self):
@@ -286,6 +289,104 @@ class TRexEnv:
 
         return float(reward)
 
+    def _compute_contact_reward_with_more_toes(self):
+        reward = 0.0
+        footprints = [
+            (self.data.geom_xpos[self.model.geom("footprint1").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint2").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint3").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint4").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint5").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint6").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint7").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint8").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint9").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint10").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint11").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint12").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint13").id], "Left"),
+        ]
+        footprint_names = ["footprint1","footprint2","footprint3","footprint4","footprint5",
+                           "footprint6","footprint7","footprint8","footprint9","footprint10",
+                           "footprint11","footprint12","footprint13"]
+
+        hip_pos = self.data.geom_xpos[self.data.geom("HIPS").id]
+        heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
+        heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
+        target_pos, target_side = footprints[self.index]
+        self.steppe = footprint_names[self.index]
+        swing_pos = heelL if target_side == "Left" else heelR
+        stance_pos = heelR if target_side == "Left" else heelL
+        
+        dist = np.linalg.norm(swing_pos - target_pos)
+        self.dist_to_footprint = round(float(dist), 3)
+
+        last_stance = self.last_foot_positions.get("Right" if target_side == "Left" else "Left")
+
+        if last_stance is not None:
+            pin_dist = np.linalg.norm(stance_pos - last_stance)
+            reward += 2.0 * np.exp(-10.0 * pin_dist)
+
+        if hasattr(self, "last_fp_dist") and self.last_index == self.index:
+            improvement = self.last_fp_dist - dist
+            reward += 10.0 * max(0.0, improvement)
+        
+        self.last_fp_dist = dist
+        self.last_index = self.index
+
+        current_fp_id = self.model.geom(self.steppe).id
+
+        vec_to_target = target_pos - swing_pos
+        vec_to_target /= (np.linalg.norm(vec_to_target) + 1e-6)
+        dt = self.model.opt.timestep
+        swing_vel = (swing_pos - getattr(self, "prev_swing_pos", swing_pos)) / dt
+        self.prev_swing_pos = np.copy(swing_pos)
+        v_target = np.dot(swing_vel, vec_to_target)
+        reward += 1.0 * max(0, v_target)
+
+        stance_pos = heelR if target_side == "Left" else heelL
+        dt = self.model.opt.timestep
+        stance_vel = (stance_pos - getattr(self, "prev_stance_pos", stance_pos)) / dt
+        self.prev_stance_pos = np.copy(stance_pos)
+        stance_speed = np.linalg.norm(stance_vel)
+        reward -= 0.5 * stance_speed
+
+        # contact_detected = False
+        contact_count = 0
+        for i in range(self.data.ncon):
+
+            c = self.data.contact[i]
+            if "Left" in target_side:
+                is_toe = (self.data.geom(c.geom1).name in self.left_toe_names and c.geom2 == current_fp_id)
+                is_fp  = (c.geom1 == current_fp_id and self.data.geom(c.geom2).name in self.left_toe_names)
+                if (is_toe or is_fp):
+                    contact_count += 1
+            else:
+                is_toe = (self.data.geom(c.geom1).name in self.right_toe_names and c.geom2 == current_fp_id)
+                is_fp  = (c.geom1 == current_fp_id and self.data.geom(c.geom2).name in self.right_toe_names)
+                if (is_toe or is_fp):
+                    contact_count += 1
+        
+        # move feet contact and fp score OUT of the loop
+        # count the number of toes that contact the footprint, give bonus for each good one
+        # maybe I should make this its own function
+        contact_detected = contact_count > 0
+
+        if contact_detected:
+            self.feet_contact = target_pos
+            self.footprint_score = target_side
+
+            completion_bonus = 200 * (self.index + 1)
+            multi_toe_bonus = 15 * (contact_count - 1)
+            reward += completion_bonus + multi_toe_bonus
+            self.chain_score += completion_bonus + multi_toe_bonus
+            self.last_foot_positions[target_side] = np.copy(swing_pos)
+            self.last_step_side = target_side
+            self.index = min(self.index + 1, len(footprints) - 1)
+            self.foot = "Right" if target_side == "Left" else "Left"
+            contact_detected = True
+        return float(reward)
+    
     def _compute_dynamic_locomotion_reward(self):
         com_pos = self.data.subtree_com[0].copy()
         com_vel = self.data.cvel[self.model.body("HIPS").id][:3]
@@ -345,6 +446,7 @@ class TRexEnv:
         return float(reg_reward)
 
     def _compute_reward(self, action):
+
         v = self.data.qvel[0]
         tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
@@ -363,26 +465,38 @@ class TRexEnv:
         smoothness_weight  = 2.5
 
         if self.total_env_steps >8000000:
-            skull_y = skull_pos[2]
-            last_skull_y = getattr(self, "last_skull_y", skull_y)
-            vertical_delta = skull_y - last_skull_y 
-            self.last_skull_y = skull_y
-            total_reward += -abs(vertical_delta)
+            # SKULL Z IS UP AND DOWN
+            skull_z = skull_pos[2]
+            last_skull_z = getattr(self, "last_skull_z", skull_z)
+            vertical_delta = skull_z - last_skull_z 
+            self.last_skull_z = skull_z
+            head_forward_reward += -abs(vertical_delta)
 
         if self.total_env_steps > 10000000:
+
             smoothness_weight=2.75
+
             if abs(skull_pos[1]) > .25:
-                total_reward += -25
+                head_forward_reward += -25
 
         if self.total_env_steps > 20000000:
+            # SKULL Y is LEFT and RIGHT
             smoothness_weight=3
+
             skull_y = skull_pos[1]
             last_skull_y = getattr(self, "last_skull_y", skull_y)
-            vertical_delta = skull_y - last_skull_y 
+            horizontal_delta = skull_y - last_skull_y 
             self.last_skull_y = skull_y
-            total_reward += -abs(vertical_delta)*2
+            head_forward_reward += -abs(horizontal_delta)*2
+        
+        if self.total_env_steps > 5000000:
+            
+            contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
-        contact_reward = self._compute_contact_reward() * 7
+        else:
+            
+            contact_reward = self._compute_contact_reward() * 7
+
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -448,7 +562,7 @@ class TRexEnv:
 
     def _is_done(self):
         hip_height = self.data.geom_xpos[self.model.geom("HIPS").id][2]
-        bad_toes = ["skull", "ARMS", "HIPS"]
+        bad_toes = ["skull", "ARMS", "HIPS","tail6","tail5"]
         good_toes = ["metatarsalL_w","toe_3_1_L_w","toe_3_1_L_z","toe_2_1_L_z","toe_2_1_L_w",
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
