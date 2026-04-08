@@ -112,7 +112,7 @@ class TRexEnv:
         
         return np.nan_to_num(self.observation, 0.0)
     
-    def get_latest_timestep():
+    def get_latest_timestep(self):
 
         run_dirs = glob.glob(os.path.expanduser("~/scratch/trex-sac-*/training_videos/"))
 
@@ -488,8 +488,6 @@ class TRexEnv:
             vertical_delta = skull_z - last_skull_z 
             self.last_skull_z = skull_z
             head_forward_reward += -abs(vertical_delta)
-
-
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 15000000:
