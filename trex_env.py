@@ -112,10 +112,6 @@ class TRexEnv:
         ])
         
         return np.nan_to_num(self.observation, 0.0)
-    
-    @property
-    def total_env_steps(self):
-        return getattr(getattr(self, 'model_ref', None), 'num_timesteps', 0)
 
     def reset(self):
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
@@ -156,7 +152,7 @@ class TRexEnv:
         return np.zeros(3)
 
     def step(self, action):
-        # self.total_env_steps += 1
+
         self.data.ctrl[:] = action
         for _ in range(10):
             mujoco.mj_step(self.model, self.data)
@@ -463,42 +459,36 @@ class TRexEnv:
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
-        torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
+        torso_pos = self.data.geom_xpos[self.model.geom("torso2").id]
 
         smoothness_weight  = 2.5
 
-        if self.total_env_steps > 8000000:
             # SKULL Z IS UP AND DOWN
-            skull_z = skull_pos[2]
-            last_skull_z = getattr(self, "last_skull_z", skull_z)
-            vertical_delta = skull_z - last_skull_z 
-            self.last_skull_z = skull_z
-            head_forward_reward += -abs(vertical_delta)
+        skull_z = skull_pos[2]
+        last_skull_z = getattr(self, "last_skull_z", skull_z)
+        vertical_delta = skull_z - last_skull_z 
+        self.last_skull_z = skull_z
+        head_forward_reward += -abs(vertical_delta)
 
-        if self.total_env_steps > 10000000:
+        # if abs(skull_pos[1]) > .25:
+        #     head_forward_reward += -25
 
-            smoothness_weight = 2.75
-
-            if abs(skull_pos[1]) > .25:
-                head_forward_reward += -25
-
-        if self.total_env_steps > 20000000:
             # SKULL Y is LEFT and RIGHT
-            smoothness_weight=3
+        smoothness_weight=3
 
-            skull_y = skull_pos[1]
-            last_skull_y = getattr(self, "last_skull_y", skull_y)
-            horizontal_delta = skull_y - last_skull_y 
-            self.last_skull_y = skull_y
-            head_forward_reward += -abs(horizontal_delta)*2
+        skull_y = skull_pos[1]
+        last_skull_y = getattr(self, "last_skull_y", skull_y)
+        horizontal_delta = skull_y - last_skull_y 
+        self.last_skull_y = skull_y
+        head_forward_reward += -abs(horizontal_delta)*2
         
-        if self.total_env_steps > 5000000:
+        # if self.total_env_steps > 5000000:
             
-            contact_reward = self._compute_contact_reward_with_more_toes() * 9
+        contact_reward = self._compute_contact_reward_with_more_toes() * 9
 
-        else:
+        # else:
             
-            contact_reward = self._compute_contact_reward() * 9
+        #     contact_reward = self._compute_contact_reward() * 9
 
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
@@ -524,7 +514,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 

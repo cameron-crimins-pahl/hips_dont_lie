@@ -178,7 +178,6 @@ def add_height_overlay(frame, env):
         cv2.putText(frame, f"{label}: {value}", (margin_x, y), font, f_scale, color, f_thick)
 
     draw_row("EPISODE STEP", env.current_step, 0)
-    draw_row("ENV STEP", env.num_timesteps, 1)
     draw_row("CAMERA", CAMERA, 2)
     draw_row("HEAD DIR", f"{yaw_deg:.1f}° ({compass_heading})", 3)
     draw_row("TARGET", env.steppe, 4)
@@ -372,6 +371,7 @@ def train_trex():
         tensorboard_log=TENSORBOARD_LOG_DIR,
         ent_coef='auto'
     )
+
 
     env.envs[0].model_ref = model
 
