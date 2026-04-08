@@ -373,8 +373,6 @@ def train_trex():
     )
 
 
-    env.envs[0].model_ref = model
-
     # To resume from a checkpoint, comment the block above and uncomment this:
     # model = SAC.load(
     #     os.path.join(SAVED_MODELS_DIR, "trex_sac_final.zip"),
