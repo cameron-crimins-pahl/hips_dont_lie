@@ -22,7 +22,6 @@ class TRexEnv:
         self.viewer = None
         self.dist_to_footprint = 0
         self.footprint_score = 0
-        self.total_env_steps = 0
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
         
@@ -114,6 +113,10 @@ class TRexEnv:
         
         return np.nan_to_num(self.observation, 0.0)
     
+    @property
+    def total_env_steps(self):
+        return getattr(getattr(self, 'model_ref', None), 'num_timesteps', 0)
+
     def reset(self):
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
         mujoco.mj_resetData(self.model, self.data)
@@ -153,7 +156,7 @@ class TRexEnv:
         return np.zeros(3)
 
     def step(self, action):
-        self.total_env_steps += 1
+        # self.total_env_steps += 1
         self.data.ctrl[:] = action
         for _ in range(10):
             mujoco.mj_step(self.model, self.data)
@@ -491,7 +494,7 @@ class TRexEnv:
         
         if self.total_env_steps > 5000000:
             
-            contact_reward = self._compute_contact_reward_with_more_toes() * 8.5
+            contact_reward = self._compute_contact_reward_with_more_toes() * 9
 
         else:
             
@@ -521,7 +524,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
@@ -568,7 +571,7 @@ class TRexEnv:
         hip_height = self.data.geom_xpos[self.model.geom("HIPS").id][2]
 
         bad_toes = ["skull", "ARMS", "HIPS","tail6"]
-        
+
         good_toes = ["metatarsalL_w","toe_3_1_L_w","toe_3_1_L_z","toe_2_1_L_z","toe_2_1_L_w",
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
