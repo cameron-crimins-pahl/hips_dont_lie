@@ -464,7 +464,7 @@ class TRexEnv:
 
         smoothness_weight  = 2.5
 
-        if self.total_env_steps >8000000:
+        if self.total_env_steps > 8000000:
             # SKULL Z IS UP AND DOWN
             skull_z = skull_pos[2]
             last_skull_z = getattr(self, "last_skull_z", skull_z)
@@ -474,7 +474,7 @@ class TRexEnv:
 
         if self.total_env_steps > 10000000:
 
-            smoothness_weight=2.75
+            smoothness_weight = 2.75
 
             if abs(skull_pos[1]) > .25:
                 head_forward_reward += -25
@@ -491,11 +491,11 @@ class TRexEnv:
         
         if self.total_env_steps > 5000000:
             
-            contact_reward = self._compute_contact_reward_with_more_toes() * 7
+            contact_reward = self._compute_contact_reward_with_more_toes() * 8.5
 
         else:
             
-            contact_reward = self._compute_contact_reward() * 7
+            contact_reward = self._compute_contact_reward() * 9
 
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
@@ -520,8 +520,11 @@ class TRexEnv:
         self.last_hip_x = hip_x
 
         if forward_delta > 0:
-            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
+
+            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+
         else:
+
             total_reward += 25.0 * forward_delta   # lighter penalty for drifting back
 
         # total_reward += 2.0 * (self.index + 1)
@@ -561,8 +564,11 @@ class TRexEnv:
         return total_reward
 
     def _is_done(self):
+
         hip_height = self.data.geom_xpos[self.model.geom("HIPS").id][2]
-        bad_toes = ["skull", "ARMS", "HIPS","tail6","tail5"]
+
+        bad_toes = ["skull", "ARMS", "HIPS","tail6"]
+        
         good_toes = ["metatarsalL_w","toe_3_1_L_w","toe_3_1_L_z","toe_2_1_L_z","toe_2_1_L_w",
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
@@ -579,6 +585,7 @@ class TRexEnv:
                 return True
 
             else:
+
                 self.low_velocity_steps = 0
 
             for i in range(self.data.ncon):
@@ -596,6 +603,8 @@ class TRexEnv:
 
         if hip_height < 1:
             return True
+        
         if self.current_step >= self.step_limit:
             return True
+        
         return False
