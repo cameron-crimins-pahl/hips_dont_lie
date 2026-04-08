@@ -4,20 +4,20 @@ import numpy as np
 import os
 import sys
 import random
+import glob, re
 
 np.random.seed(42)
 
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
-        # Load the model
+
         self.model = mujoco.MjModel.from_xml_path(xml_path)
         self.data = mujoco.MjData(self.model)
         self.xml_path = xml_path
         
-        
-        # Environment parameters
         self.step_limit = 1000
         self.current_step = 0
+        # self.
         self.render_mode = render_mode
         self.viewer = None
         self.dist_to_footprint = 0
@@ -25,7 +25,6 @@ class TRexEnv:
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
         
-        # Define observation and action spaces
         self._get_obs()
         self.observation_size = self.observation.shape[0]
         self.action_size = self.model.nu
@@ -112,6 +111,24 @@ class TRexEnv:
         ])
         
         return np.nan_to_num(self.observation, 0.0)
+    
+    def get_latest_timestep():
+
+        run_dirs = glob.glob(os.path.expanduser("~/scratch/trex-sac-*/training_videos/"))
+
+        if not run_dirs:
+            return 0
+        
+        latest_dir = max(run_dirs, key=os.path.getmtime)
+        files = glob.glob(os.path.join(latest_dir, "*.mp4"))
+
+        if not files:
+            return 0
+        
+        latest_file = max(files, key=os.path.getmtime)
+        match = re.search(r'(\d+)', os.path.basename(latest_file))
+
+        return int(match.group(1)) if match else 0
 
     def reset(self):
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
@@ -459,36 +476,43 @@ class TRexEnv:
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
-        torso_pos = self.data.geom_xpos[self.model.geom("torso2").id]
+        torso_pos = self.data.geom_xpos[self.model.geom("torso3").id]
+
+        total_env_steps  = self.get_latest_timestep()
 
         smoothness_weight  = 2.5
 
-            # SKULL Z IS UP AND DOWN
-        skull_z = skull_pos[2]
-        last_skull_z = getattr(self, "last_skull_z", skull_z)
-        vertical_delta = skull_z - last_skull_z 
-        self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)
+        if total_env_steps >8000000:
+            skull_z = skull_pos[2]
+            last_skull_z = getattr(self, "last_skull_z", skull_z)
+            vertical_delta = skull_z - last_skull_z 
+            self.last_skull_z = skull_z
+            head_forward_reward += -abs(vertical_delta)
 
-        # if abs(skull_pos[1]) > .25:
-        #     head_forward_reward += -25
+
 
             # SKULL Y is LEFT and RIGHT
-        smoothness_weight=3
+        if total_env_steps> 15000000:
 
-        skull_y = skull_pos[1]
-        last_skull_y = getattr(self, "last_skull_y", skull_y)
-        horizontal_delta = skull_y - last_skull_y 
-        self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*2
-        
-        # if self.total_env_steps > 5000000:
+            smoothness_weight=3
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 9
+            skull_y = skull_pos[1]
+            last_skull_y = getattr(self, "last_skull_y", skull_y)
+            horizontal_delta = skull_y - last_skull_y 
+            self.last_skull_y = skull_y
+            head_forward_reward += -abs(horizontal_delta)*2
 
-        # else:
+            if abs(skull_pos[1]) > .25:
+
+                head_forward_reward += -25
+
+        if total_env_steps > 20000000:
             
-        #     contact_reward = self._compute_contact_reward() * 9
+            contact_reward = self._compute_contact_reward_with_more_toes() * 9
+
+        else:
+            
+            contact_reward = self._compute_contact_reward() * 8
 
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)

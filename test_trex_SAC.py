@@ -178,6 +178,7 @@ def add_height_overlay(frame, env):
         cv2.putText(frame, f"{label}: {value}", (margin_x, y), font, f_scale, color, f_thick)
 
     draw_row("EPISODE STEP", env.current_step, 0)
+    draw_row("TOTAL STEPS", env.get_latest_timestep(), 0)
     draw_row("CAMERA", CAMERA, 2)
     draw_row("HEAD DIR", f"{yaw_deg:.1f}° ({compass_heading})", 3)
     draw_row("TARGET", env.steppe, 4)
