@@ -476,13 +476,19 @@ class TRexEnv:
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
-        torso_pos = self.data.geom_xpos[self.model.geom("torso3").id]
+        torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
         total_env_steps  = self.get_latest_timestep()
 
         smoothness_weight  = 2.5
 
-        if total_env_steps >8000000:
+        skull_y = skull_pos[1]
+        last_skull_y = getattr(self, "last_skull_y", skull_y)
+        horizontal_delta = skull_y - last_skull_y 
+        self.last_skull_y = skull_y
+        head_forward_reward += -abs(horizontal_delta)*2
+
+        if total_env_steps >3000000:
             skull_z = skull_pos[2]
             last_skull_z = getattr(self, "last_skull_z", skull_z)
             vertical_delta = skull_z - last_skull_z 
@@ -490,29 +496,24 @@ class TRexEnv:
             head_forward_reward += -abs(vertical_delta)
 
             # SKULL Y is LEFT and RIGHT
-        if total_env_steps> 15000000:
+        if total_env_steps> 10000000:
 
             smoothness_weight=3
-            
-            skull_y = skull_pos[1]
-            last_skull_y = getattr(self, "last_skull_y", skull_y)
-            horizontal_delta = skull_y - last_skull_y 
-            self.last_skull_y = skull_y
-            head_forward_reward += -abs(horizontal_delta)*2
 
             if abs(skull_pos[1]) > .25:
 
                 head_forward_reward += -25
 
-        if total_env_steps > 20000000:
+        if total_env_steps > 15000000:
             
             contact_reward = self._compute_contact_reward_with_more_toes() * 9
 
         else:
             
-            contact_reward = self._compute_contact_reward() * 8
+            contact_reward = self._compute_contact_reward() * 7
 
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
+
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
         self.skull_score = balance_reward
@@ -536,7 +537,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
@@ -564,7 +565,7 @@ class TRexEnv:
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -50
+            total_reward += -25
 
         self.bonus += total_reward
         # BAD TOUCHING
