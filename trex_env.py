@@ -488,12 +488,12 @@ class TRexEnv:
         self.last_skull_y = skull_y
         head_forward_reward += -abs(horizontal_delta)*2
 
-        if total_env_steps >3000000:
-            skull_z = skull_pos[2]
-            last_skull_z = getattr(self, "last_skull_z", skull_z)
-            vertical_delta = skull_z - last_skull_z 
-            self.last_skull_z = skull_z
-            head_forward_reward += -abs(vertical_delta)
+        # if total_env_steps >3000000:
+        skull_z = skull_pos[2]
+        last_skull_z = getattr(self, "last_skull_z", skull_z)
+        vertical_delta = skull_z - last_skull_z 
+        self.last_skull_z = skull_z
+        head_forward_reward += -abs(vertical_delta)
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
@@ -504,13 +504,13 @@ class TRexEnv:
 
                 head_forward_reward += -25
 
-        if total_env_steps > 15000000:
+        if total_env_steps > 3000000:
             
             contact_reward = self._compute_contact_reward_with_more_toes() * 9
 
         else:
             
-            contact_reward = self._compute_contact_reward() * 7
+            contact_reward = self._compute_contact_reward() * 8
 
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
 
@@ -537,7 +537,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
