@@ -493,24 +493,20 @@ class TRexEnv:
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)
+        head_forward_reward += -abs(vertical_delta)*3
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
 
             smoothness_weight=3
 
-            if abs(skull_pos[1]) > .25:
-
-                head_forward_reward += -25
-
-        if total_env_steps > 3000000:
+        # if total_env_steps > 3000000:
             
-            contact_reward = self._compute_contact_reward_with_more_toes() * 9
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
-        else:
+        # else:
             
-            contact_reward = self._compute_contact_reward() * 8
+            # contact_reward = self._compute_contact_reward() * 8
 
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
 
@@ -537,20 +533,11 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            total_reward += 25.0 * forward_delta   # lighter penalty for drifting back
-
-        # total_reward += 2.0 * (self.index + 1)
-
-        
-
-        #  i wonder if I should make it die if foreward veloc
-        #  is stationary for like 1 second
-        #  if they were like birds maybe they had a stopping phase
-        # but first I need to increase the penalty if the skill isq off midline
+            total_reward += 25.0 * forward_delta 
 
         if 1.5 > v > .15:
 
@@ -558,10 +545,10 @@ class TRexEnv:
 
         elif 1.5 < v < 3:
 
-            total_reward += 150
+            total_reward += 100
 
         else:
-            total_reward += -50
+            total_reward += -35
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
