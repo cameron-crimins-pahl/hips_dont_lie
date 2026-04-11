@@ -42,6 +42,10 @@ class TRexEnv:
         
         self.index = 0
         self.chain_score = 0.0
+        
+        self.last_foot_positions = {"Left": np.zeros(3), "Right": np.zeros(3)}
+        self.last_stride_vec = np.zeros(3)
+
         self.toe_progress = {"toe_3_1_L_w": 0, "toe_3_1_R_x": 0}
         self.dt = self.model.opt.timestep
         
@@ -69,8 +73,17 @@ class TRexEnv:
 
         if not hasattr(self, "last_skull_y"):
             self.last_skull_y = 0.0
+
         if not hasattr(self, "last_skull_z"):
             self.last_skull_z = 0.0
+
+        if not hasattr(self, "last_foot_positions"):
+            self.last_foot_positions = {
+                "Left": np.zeros(3),
+                "Right": np.zeros(3),
+            }
+        if not hasattr(self, "last_stride_vec"):
+            self.last_stride_vec = np.zeros(3)
 
         if not hasattr(self, "footprints"):
             self.footprints = [
@@ -101,6 +114,10 @@ class TRexEnv:
         next_target_pos, _ = self.footprints[next_idx]
         hip_to_next_target = next_target_pos - self.data.geom_xpos[self.model.geom("HIPS").id]
 
+        last_left  = self.last_foot_positions.get("Left",  np.zeros(3))
+        last_right = self.last_foot_positions.get("Right", np.zeros(3))
+        stride_vec = getattr(self, "last_stride_vec", np.zeros(3))
+
         self.observation = np.concatenate([
             qpos,
             qvel,
@@ -108,6 +125,10 @@ class TRexEnv:
             hip_to_next_target,
             [phase],
             [self.data.qpos[2]],
+            last_left,           # where left foot last landed
+            last_right,          # where right foot last landed
+            stride_vec,          # direction/length of last stride
+            [float(self.index)], # how far along the trackway we are
         ])
         
         return np.nan_to_num(self.observation, 0.0)
@@ -138,7 +159,9 @@ class TRexEnv:
         self.data.ctrl[:] = 0.0
         self.current_step = 0
         self.last_step_side = None
-        self.last_foot_positions = {"Left": None, "Right": None}
+        self.last_foot_positions = {"Left": np.zeros(3), "Right": np.zeros(3)}
+        self.last_stride_vec = np.zeros(3)
+        self.low_velocity_steps = 0 
         self.index = 0
         self.chain_score = 0.0
         self.dist_to_footprint = 0
@@ -401,6 +424,7 @@ class TRexEnv:
             self.index = min(self.index + 1, len(footprints) - 1)
             self.foot = "Right" if target_side == "Left" else "Left"
             contact_detected = True
+
         return float(reward)
     
     def _compute_dynamic_locomotion_reward(self):
