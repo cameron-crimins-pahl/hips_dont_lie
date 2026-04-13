@@ -42,10 +42,6 @@ class TRexEnv:
         
         self.index = 0
         self.chain_score = 0.0
-        
-        self.last_foot_positions = {"Left": np.zeros(3), "Right": np.zeros(3)}
-        self.last_stride_vec = np.zeros(3)
-
         self.toe_progress = {"toe_3_1_L_w": 0, "toe_3_1_R_x": 0}
         self.dt = self.model.opt.timestep
         
@@ -73,17 +69,9 @@ class TRexEnv:
 
         if not hasattr(self, "last_skull_y"):
             self.last_skull_y = 0.0
-
+            
         if not hasattr(self, "last_skull_z"):
             self.last_skull_z = 0.0
-
-        if not hasattr(self, "last_foot_positions"):
-            self.last_foot_positions = {
-                "Left": np.zeros(3),
-                "Right": np.zeros(3),
-            }
-        if not hasattr(self, "last_stride_vec"):
-            self.last_stride_vec = np.zeros(3)
 
         if not hasattr(self, "footprints"):
             self.footprints = [
@@ -114,10 +102,6 @@ class TRexEnv:
         next_target_pos, _ = self.footprints[next_idx]
         hip_to_next_target = next_target_pos - self.data.geom_xpos[self.model.geom("HIPS").id]
 
-        last_left  = self.last_foot_positions.get("Left",  np.zeros(3))
-        last_right = self.last_foot_positions.get("Right", np.zeros(3))
-        stride_vec = getattr(self, "last_stride_vec", np.zeros(3))
-
         self.observation = np.concatenate([
             qpos,
             qvel,
@@ -125,10 +109,6 @@ class TRexEnv:
             hip_to_next_target,
             [phase],
             [self.data.qpos[2]],
-            last_left,           # where left foot last landed
-            last_right,          # where right foot last landed
-            stride_vec,          # direction/length of last stride
-            [float(self.index)], # how far along the trackway we are
         ])
         
         return np.nan_to_num(self.observation, 0.0)
@@ -159,9 +139,7 @@ class TRexEnv:
         self.data.ctrl[:] = 0.0
         self.current_step = 0
         self.last_step_side = None
-        self.last_foot_positions = {"Left": np.zeros(3), "Right": np.zeros(3)}
-        self.last_stride_vec = np.zeros(3)
-        self.low_velocity_steps = 0 
+        self.last_foot_positions = {"Left": None, "Right": None}
         self.index = 0
         self.chain_score = 0.0
         self.dist_to_footprint = 0
@@ -510,14 +488,14 @@ class TRexEnv:
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*2
+        head_forward_reward += -abs(horizontal_delta)*5
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)*3
+        head_forward_reward += -abs(vertical_delta)
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
@@ -526,7 +504,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 7
+        contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
         # else:
             
@@ -557,7 +535,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 150.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
@@ -569,14 +547,14 @@ class TRexEnv:
 
         elif 1.5 < v < 3:
 
-            total_reward += 100
+            total_reward += 150
 
         else:
-            total_reward += -35
+            total_reward += -10
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -25
+            total_reward += -40
 
         self.bonus += total_reward
         # BAD TOUCHING
