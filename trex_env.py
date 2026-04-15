@@ -469,12 +469,15 @@ class TRexEnv:
         tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
 
-        head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
-        self.head_forward_vector = head_forward_vec
+        skull_body_id = self.model.body("skull").id
+        xmat = self.data.xmat[skull_body_id].reshape(3, 3)
+        head_forward_vec = xmat[:, 0]  # local X axis in world frame
+
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
+        head_tilt_up = max(0.0, head_forward_vec[2])  # positive Z = looking up
 
-        head_forward_reward = 4 * max(head_align, 0.0)
+        head_forward_reward = 4 * max(head_align, 0.0) - 5 * head_tilt_up
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
