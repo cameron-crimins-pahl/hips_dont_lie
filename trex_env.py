@@ -474,7 +474,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
 
-        head_forward_reward = 3 * max(head_align, 0.0)
+        head_forward_reward = 4 * max(head_align, 0.0)
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
@@ -495,12 +495,16 @@ class TRexEnv:
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)
+        head_forward_reward += -abs(vertical_delta)*5
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
 
             smoothness_weight=3
+
+        if total_env_steps> 20000000:
+
+            smoothness_weight=4
 
         # if total_env_steps > 3000000:
             
@@ -553,8 +557,8 @@ class TRexEnv:
             total_reward += -10
 
         # if the skull is BEHIND the first torso then minus 100
-        if skull_pos[0] < torso_pos[0]:
-            total_reward += -40
+        # if skull_pos[0] < torso_pos[0]:
+        #     total_reward += -5
 
         self.bonus += total_reward
         # BAD TOUCHING
@@ -579,15 +583,16 @@ class TRexEnv:
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
         if self.current_step > 50:
+
             v = self.data.qvel[0]
 
             if v < 0.05:
 
-                # self.low_velocity_steps = self.low_velocity_steps + 1
+                self.low_velocity_steps = self.low_velocity_steps + 1
 
-                # if self.low_velocity_steps > 3:
+                if self.low_velocity_steps > 3:
 
-                return True
+                    return True
 
             else:
 
