@@ -481,7 +481,7 @@ class TRexEnv:
 
         fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
-        torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
+        torso_pos = self.data.geom_xpos[self.model.geom("torso2").id]
 
         total_env_steps  = self.get_latest_timestep()
 
@@ -560,8 +560,8 @@ class TRexEnv:
             total_reward += -10
 
         # if the skull is BEHIND the first torso then minus 100
-        # if skull_pos[0] < torso_pos[0]:
-        #     total_reward += -5
+        if skull_pos[0] < torso_pos[0]:
+            total_reward += -35
 
         self.bonus += total_reward
         # BAD TOUCHING
