@@ -73,6 +73,15 @@ class TRexEnv:
         if not hasattr(self, "last_skull_z"):
             self.last_skull_z = 0.0
 
+        if not hasattr(self, "last_action"):
+            self.last_action=0
+
+        if not hasattr(self, "last_stride_left"):
+            self.last_stride_left = 0
+
+        if not hasattr(self, "last_stride_right"):
+            self.last_stride_right = 0
+
         if not hasattr(self, "footprints"):
             self.footprints = [
                 (self.data.geom_xpos[self.model.geom("footprint1").id], "Left"),
@@ -390,6 +399,7 @@ class TRexEnv:
         contact_detected = contact_count > 0
 
         if contact_detected:
+
             self.feet_contact = target_pos
             self.footprint_score = target_side
 
@@ -399,8 +409,25 @@ class TRexEnv:
             self.chain_score += completion_bonus + multi_toe_bonus
             self.last_foot_positions[target_side] = np.copy(swing_pos)
             self.last_step_side = target_side
+
+            prev_same = self.last_foot_positions.get(target_side, None)
+
+            if prev_same is not None:
+
+                stride_len = np.linalg.norm(swing_pos[:2] - prev_same[:2])
+
+                if target_side == "Left":
+
+                    self.last_stride_left = stride_len
+
+                else:
+
+                    self.last_stride_right = stride_len
+
             self.index = min(self.index + 1, len(footprints) - 1)
+
             self.foot = "Right" if target_side == "Left" else "Left"
+
             contact_detected = True
 
         return float(reward)
@@ -434,32 +461,32 @@ class TRexEnv:
         return float(lead_reward + velocity_reward)
 
     def _compute_stride_regularization(self, current_action):
-
         reg_reward = 0.0
+
+        # SMOOTH CONTROLLED MOVEMENTS
         if hasattr(self, "last_action"):
             action_diff = np.linalg.norm(current_action - self.last_action)
             reg_reward -= 0.1 * action_diff
         self.last_action = np.copy(current_action)
 
-        footprints = [
-            (self.data.geom_xpos[self.model.geom(f"footprint{i}").id],
-             "Left" if i % 2 == 1 else "Right")
-            for i in range(1, 14)
-        ]
-        target_pos, target_side = footprints[self.index]
+ 
+        last_L = getattr(self, "last_stride_left", None)
+        last_R = getattr(self, "last_stride_right", None)
+        if last_L is not None and last_R is not None:
+            stride_diff = abs(last_L - last_R)
+            reg_reward -= 3.0 * stride_diff  # penalize asymmetry
+
+        # penalize backward swing of foot if necessary
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
         heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
+        target_pos, target_side = self.footprints[self.index]
         swing_pos = heelL if target_side == "Left" else heelR
-
-        dt = self.model.opt.timestep
-        swing_vel = (swing_pos - getattr(self, "prev_swing_pos_reg", swing_pos)) / dt
+        swing_vel = (swing_pos - getattr(self, "prev_swing_pos_reg", swing_pos)) / self.model.opt.timestep
         self.prev_swing_pos_reg = np.copy(swing_pos)
-
         vec_to_target = target_pos[:2] - swing_pos[:2]
         vec_to_target /= (np.linalg.norm(vec_to_target) + 1e-6)
-        v_forward = np.dot(swing_vel[:2], vec_to_target)
-        if v_forward < 0:
-            reg_reward -= 2.0 * abs(v_forward)
+        if np.dot(swing_vel[:2], vec_to_target) < 0:
+            reg_reward -= 2.0 * abs(np.dot(swing_vel[:2], vec_to_target))
 
         return float(reg_reward)
 
