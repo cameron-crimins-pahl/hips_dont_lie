@@ -125,6 +125,24 @@ class TRexEnv:
         
         return np.nan_to_num(self.observation, 0.0)
     
+    def get_latest_timestep(self):
+
+        run_dirs = glob.glob(os.path.expanduser("~/scratch/trex-sac-*/training_videos/"))
+
+        if not run_dirs:
+            return 0
+        
+        latest_dir = max(run_dirs, key=os.path.getmtime)
+        files = glob.glob(os.path.join(latest_dir, "*.mp4"))
+
+        if not files:
+            return 0
+        
+        latest_file = max(files, key=os.path.getmtime)
+        match = re.search(r'(\d+)', os.path.basename(latest_file))
+
+        return int(match.group(1)) if match else 0
+    
     def _get_cached_timestep(self):
         self._steps_since_check += 1
         if self._steps_since_check >= self._timestep_check_interval:
