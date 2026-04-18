@@ -24,6 +24,9 @@ class TRexEnv:
         self.footprint_score = 0
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
+        self._timestep_check_interval = 5000
+        self._cached_timestep = 0
+        self._steps_since_check = 0
         
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -122,23 +125,12 @@ class TRexEnv:
         
         return np.nan_to_num(self.observation, 0.0)
     
-    def get_latest_timestep(self):
-
-        run_dirs = glob.glob(os.path.expanduser("~/scratch/trex-sac-*/training_videos/"))
-
-        if not run_dirs:
-            return 0
-        
-        latest_dir = max(run_dirs, key=os.path.getmtime)
-        files = glob.glob(os.path.join(latest_dir, "*.mp4"))
-
-        if not files:
-            return 0
-        
-        latest_file = max(files, key=os.path.getmtime)
-        match = re.search(r'(\d+)', os.path.basename(latest_file))
-
-        return int(match.group(1)) if match else 0
+    def _get_cached_timestep(self):
+        self._steps_since_check += 1
+        if self._steps_since_check >= self._timestep_check_interval:
+            self._cached_timestep = self.get_latest_timestep()
+            self._steps_since_check = 0
+        return self._cached_timestep
 
     def reset(self):
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
@@ -464,9 +456,9 @@ class TRexEnv:
         reg_reward = 0.0
 
         # SMOOTH CONTROLLED MOVEMENTS
-        if hasattr(self, "last_action"):
-            action_diff = np.linalg.norm(current_action - self.last_action)
-            reg_reward -= 0.1 * action_diff
+        # if hasattr(self, "last_action"):
+            # action_diff = np.linalg.norm(current_action - self.last_action)
+            # reg_reward -= 0.1 * action_diff
         self.last_action = np.copy(current_action)
 
  
@@ -510,7 +502,8 @@ class TRexEnv:
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
-        total_env_steps  = self.get_latest_timestep()
+        total_env_steps  = self._get_cached_timestep()
+        
 
         smoothness_weight  = 2.5
 
@@ -552,6 +545,13 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
+        energy_penalty = -0.02 * np.sum(action**2)
+
+        joint_vel_penalty = -0.005 * np.sum(self.data.qvel[6:]**2)
+
+        total_reward += joint_vel_penalty
+        total_reward += energy_penalty
+
         if hip_pos[2]<2:
             total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
@@ -575,16 +575,12 @@ class TRexEnv:
 
             total_reward += 25.0 * forward_delta 
 
-        if 1.5 > v > .15:
+        target_v = 1.5
+        v_reward = 150.0 * np.exp(-2.0 * (v - target_v)**2)
+        total_reward += v_reward
 
-            total_reward +=75
-
-        elif 1.5 < v < 3:
-
-            total_reward += 150
-
-        else:
-            total_reward += -10
+        # else:
+        #     total_reward += -10
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
