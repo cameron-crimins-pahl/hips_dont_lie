@@ -319,7 +319,11 @@ class TRexEnv:
                 self.last_foot_positions[target_side] = np.copy(swing_pos)
                 self.last_step_side = target_side
                 self.index = min(self.index + 1, len(footprints) - 1)
-                self.foot = "Right" if target_side == "Left" else "Left"
+                if self.foot =="Left":
+                    self.foot="Right"
+                else:
+                    self.foot="Left"
+                # self.foot = "Right" if self.foot == "Left" else "Left"
                 contact_detected = True
                 break
 
@@ -435,8 +439,12 @@ class TRexEnv:
                     self.last_stride_right = stride_len
 
             self.index = min(self.index + 1, len(footprints) - 1)
+            if self.foot=="Left":
+                self.foot="Right"
+            else:
+                self.foot="Left"
 
-            self.foot = "Right" if target_side == "Left" else "Left"
+            # self.foot = "Right" if target_side == "Left" else "Left"
 
             contact_detected = True
 
@@ -508,11 +516,11 @@ class TRexEnv:
 
         skull_body_id = self.model.body("skull").id
         xmat = self.data.xmat[skull_body_id].reshape(3, 3)
-        head_forward_vec = xmat[:, 0]  # local X axis in world frame
+        head_forward_vec = xmat[:, 0]  
 
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
-        head_tilt_up = max(0.0, head_forward_vec[2])  # positive Z = looking up
+        head_tilt_up = max(0.0, head_forward_vec[2])  #  Z = looking up
 
         head_forward_reward = 4 * max(head_align, 0.0) - 5 * head_tilt_up
 
@@ -536,7 +544,7 @@ class TRexEnv:
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)*5
+        head_forward_reward += -abs(vertical_delta)*8
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
@@ -570,7 +578,7 @@ class TRexEnv:
         total_reward += joint_vel_penalty
         total_reward += energy_penalty
 
-        if hip_pos[2]<2:
+        if hip_pos[2]<2.5:
             total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
         """next + points for 3 toes to contact each print
