@@ -578,11 +578,14 @@ class TRexEnv:
         total_reward += joint_vel_penalty
         total_reward += energy_penalty
 
-        if hip_pos[2]<2.8:
+        if 3.25>hip_pos[2]<2.5:
             total_reward += -10.0 * (0.3 - hip_pos[2])**3
+
+        else:
+            total_reward +=-25
         
-        if hip_pos[2]>=2.8:
-            total_reward += 5*hip_pos[2]**3
+        # if 3.25>hip_pos[2]>=2.8:
+        #     total_reward += 5*hip_pos[2]**3
 
         """next + points for 3 toes to contact each print
         add torso1 actuator and 1 more tail act
