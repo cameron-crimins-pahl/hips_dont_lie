@@ -544,7 +544,7 @@ class TRexEnv:
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)*8
+        head_forward_reward += -abs(vertical_delta)*2000
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
@@ -582,7 +582,7 @@ class TRexEnv:
             total_reward += -5.0 * (0.3 - hip_pos[2])**3
 
         else:
-            total_reward +=-25
+            total_reward +=-250
         
         # if 3.25>hip_pos[2]>=2.8:
         #     total_reward += 5*hip_pos[2]**3
