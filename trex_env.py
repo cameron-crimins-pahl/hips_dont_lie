@@ -561,7 +561,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 10
 
         # else:
             
@@ -592,7 +592,7 @@ class TRexEnv:
             total_reward += -40
 
         if skull_pos[2]> neck2_pos[2]:
-            total_reward += 100
+            total_reward += 125
         
         # if 3.25>hip_pos[2]>=2.8:
         #     total_reward += 5*hip_pos[2]**3
@@ -611,30 +611,24 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 275.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
             total_reward += 25.0 * forward_delta 
 
         target_v = 1.5
-        v_reward = 350.0 * np.exp(-2.0 * (v - target_v)**2)
+        v_reward = 550.0 * np.exp(-2.0 * (v - target_v)**2)
         total_reward += v_reward
-
-        # else:
-        #     total_reward += -10
-
-        # if the skull is BEHIND the first torso then minus 100
-
 
         self.bonus += total_reward
         # BAD TOUCHING
-        # for i in range(self.data.ncon):
-        #     c = self.data.contact[i]
-        #     g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-        #     g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-        #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-        #         total_reward -= 5.0
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward -= 15.0
             # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
             #     total_reward -= 2.5
         return total_reward
@@ -649,7 +643,7 @@ class TRexEnv:
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
-        if self.current_step > 50:
+        if self.current_step > 70:
 
             v = self.data.qvel[0]
 
