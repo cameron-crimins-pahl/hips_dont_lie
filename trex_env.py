@@ -513,6 +513,7 @@ class TRexEnv:
         v = self.data.qvel[0]
         tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
+        neck2_pos = self.data.geom_xpos[self.model.geom("neck2").id]
 
         skull_body_id = self.model.body("skull").id
         xmat = self.data.xmat[skull_body_id].reshape(3, 3)
@@ -522,9 +523,8 @@ class TRexEnv:
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])  #  Z = looking up
 
-        head_forward_reward = 4 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 400 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
 
@@ -537,14 +537,18 @@ class TRexEnv:
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*5
+        head_forward_reward += -abs(horizontal_delta)*500
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)*2000
+        head_forward_reward += -abs(vertical_delta)*1000
+
+
+
+
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
@@ -571,18 +575,24 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        energy_penalty = -0.02 * np.sum(action**2)
+        # energy_penalty = -0.02 * np.sum(action**2)
 
-        joint_vel_penalty = -0.005 * np.sum(self.data.qvel[6:]**2)
+        # joint_vel_penalty = -0.005 * np.sum(self.data.qvel[6:]**2)
 
-        total_reward += joint_vel_penalty
-        total_reward += energy_penalty
+        # total_reward += joint_vel_penalty
+        # total_reward += energy_penalty
 
         if 3.25>hip_pos[2]>2.5:
             total_reward += -5.0 * (0.3 - hip_pos[2])**3
 
         else:
             total_reward +=-250
+
+        if skull_pos[0] < torso_pos[0]:
+            total_reward += -40
+
+        if skull_pos[2]> neck2_pos[2]:
+            total_reward += 100
         
         # if 3.25>hip_pos[2]>=2.8:
         #     total_reward += 5*hip_pos[2]**3
@@ -608,15 +618,14 @@ class TRexEnv:
             total_reward += 25.0 * forward_delta 
 
         target_v = 1.5
-        v_reward = 150.0 * np.exp(-2.0 * (v - target_v)**2)
+        v_reward = 350.0 * np.exp(-2.0 * (v - target_v)**2)
         total_reward += v_reward
 
         # else:
         #     total_reward += -10
 
         # if the skull is BEHIND the first torso then minus 100
-        if skull_pos[0] < torso_pos[0]:
-            total_reward += -40
+
 
         self.bonus += total_reward
         # BAD TOUCHING
