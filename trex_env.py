@@ -537,14 +537,14 @@ class TRexEnv:
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*500
+        head_forward_reward += -abs(horizontal_delta)*250
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)*1000
+        head_forward_reward += -abs(vertical_delta)*500
 
 
 
@@ -586,13 +586,13 @@ class TRexEnv:
             total_reward += -5.0 * (0.3 - hip_pos[2])**3
 
         else:
-            total_reward +=-250
+            total_reward +=-175
 
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
 
-        if skull_pos[2]> neck2_pos[2]:
-            total_reward += 125
+        if skull_pos[2]< neck2_pos[2]:
+            total_reward += -200
         
         # if 3.25>hip_pos[2]>=2.8:
         #     total_reward += 5*hip_pos[2]**3
@@ -611,11 +611,11 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 275.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 575.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            total_reward += 25.0 * forward_delta 
+            total_reward += 350.0 * forward_delta 
 
         target_v = 1.5
         v_reward = 550.0 * np.exp(-2.0 * (v - target_v)**2)
