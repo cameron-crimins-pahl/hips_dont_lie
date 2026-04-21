@@ -531,20 +531,20 @@ class TRexEnv:
         total_env_steps  = self._get_cached_timestep()
         
 
-        smoothness_weight  = 2.5
+        smoothness_weight  = 5
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*250
+        head_forward_reward += -abs(horizontal_delta)*400
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)*500
+        head_forward_reward += -abs(vertical_delta)*700
 
 
 
@@ -553,21 +553,21 @@ class TRexEnv:
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
 
-            smoothness_weight=3
+            smoothness_weight=6
 
         if total_env_steps> 20000000:
 
-            smoothness_weight=4
+            smoothness_weight=7
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 10
+        contact_reward = self._compute_contact_reward_with_more_toes() * 15
 
         # else:
             
             # contact_reward = self._compute_contact_reward() * 8
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 4
+        balance_reward = self._compute_dynamic_locomotion_reward() * 6
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -586,7 +586,7 @@ class TRexEnv:
             total_reward += -5.0 * (0.3 - hip_pos[2])**3
 
         else:
-            total_reward +=-175
+            total_reward +=-200
 
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
@@ -611,13 +611,13 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 575.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 775.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            total_reward += 350.0 * forward_delta 
+            total_reward += 450.0 * forward_delta 
 
-        target_v = 1.5
+        target_v = 2
         v_reward = 550.0 * np.exp(-2.0 * (v - target_v)**2)
         total_reward += v_reward
 
@@ -659,16 +659,24 @@ class TRexEnv:
 
                 self.low_velocity_steps = 0
 
+        if self.current_step >44:
+
             for i in range(self.data.ncon):
+
                 contact = self.data.contact[i]
+
                 geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
                 geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
+
                 if geom1_name in bad_toes and geom2_name == "floor":
                     return True
+                
                 if geom2_name in bad_toes and geom1_name == "floor":
                     return True
+                
                 if geom1_name in bad_toes and "footprint" in geom2_name:
                     return True
+                
                 if geom2_name in bad_toes and "footprint" in geom1_name:
                     return True
 
