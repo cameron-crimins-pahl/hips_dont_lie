@@ -546,10 +546,6 @@ class TRexEnv:
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)*700
 
-
-
-
-
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
 
@@ -586,7 +582,7 @@ class TRexEnv:
             total_reward += -5.0 * (0.3 - hip_pos[2])**3
 
         else:
-            total_reward +=-275
+            total_reward +=-200
 
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
@@ -611,14 +607,14 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 575.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 400.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            total_reward += 450.0 * forward_delta 
+            total_reward += 300.0 * forward_delta 
 
         target_v = 2
-        v_reward = 450.0 * np.exp(-2.0 * (v - target_v)**2)
+        v_reward = 200.0 * np.exp(-2.0 * (v - target_v)**2)
         total_reward += v_reward
 
         self.bonus += total_reward
