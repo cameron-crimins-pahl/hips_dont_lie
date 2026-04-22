@@ -531,7 +531,7 @@ class TRexEnv:
         total_env_steps  = self._get_cached_timestep()
         
 
-        smoothness_weight  = 5
+        smoothness_weight  = 3
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -611,14 +611,14 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 775.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 575.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            total_reward += 450.0 * forward_delta 
+            total_reward += 350.0 * forward_delta 
 
         target_v = 2
-        v_reward = 550.0 * np.exp(-2.0 * (v - target_v)**2)
+        v_reward = 450.0 * np.exp(-2.0 * (v - target_v)**2)
         total_reward += v_reward
 
         self.bonus += total_reward
