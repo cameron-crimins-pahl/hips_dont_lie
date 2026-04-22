@@ -586,7 +586,7 @@ class TRexEnv:
             total_reward += -5.0 * (0.3 - hip_pos[2])**3
 
         else:
-            total_reward +=-350
+            total_reward +=-275
 
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
@@ -611,11 +611,11 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 500.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 575.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            total_reward += 350.0 * forward_delta 
+            total_reward += 450.0 * forward_delta 
 
         target_v = 2
         v_reward = 450.0 * np.exp(-2.0 * (v - target_v)**2)
