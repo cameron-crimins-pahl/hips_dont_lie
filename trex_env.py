@@ -561,13 +561,13 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 15
+        contact_reward = self._compute_contact_reward_with_more_toes() * 20
 
         # else:
             
             # contact_reward = self._compute_contact_reward() * 8
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 6
+        balance_reward = self._compute_dynamic_locomotion_reward() * 12
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -586,7 +586,7 @@ class TRexEnv:
             total_reward += -5.0 * (0.3 - hip_pos[2])**3
 
         else:
-            total_reward +=-200
+            total_reward +=-350
 
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
@@ -611,7 +611,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 575.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 500.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
