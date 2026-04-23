@@ -557,7 +557,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 20
+        contact_reward = self._compute_contact_reward_with_more_toes() * 9
 
         # else:
             
@@ -611,10 +611,10 @@ class TRexEnv:
 
         else:
 
-            total_reward += 300.0 * forward_delta 
+            total_reward += 1000.0 * forward_delta 
 
         target_v = 2
-        v_reward = 200.0 * np.exp(-2.0 * (v - target_v)**2)
+        v_reward = 400.0 * np.exp(-2.0 * (v - target_v)**2)
         total_reward += v_reward
 
         self.bonus += total_reward
