@@ -563,7 +563,7 @@ class TRexEnv:
             
             # contact_reward = self._compute_contact_reward() * 8
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 12
+        balance_reward = self._compute_dynamic_locomotion_reward() * 5
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -579,7 +579,7 @@ class TRexEnv:
         # total_reward += energy_penalty
 
         if 3.25>hip_pos[2]>2.5:
-            total_reward += -5.0 * (0.3 - hip_pos[2])**3
+            total_reward += 5.0 * (0.3 - hip_pos[2])**2
 
         else:
             total_reward +=-200
