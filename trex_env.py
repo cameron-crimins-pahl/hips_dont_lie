@@ -607,14 +607,14 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 400.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            total_reward += 1000.0 * forward_delta 
+            total_reward += 100.0 * forward_delta 
 
         target_v = 2
-        v_reward = 400.0 * np.exp(-2.0 * (v - target_v)**2)
+        v_reward = 200.0 * np.exp(-2.0 * (v - target_v)**2)
         total_reward += v_reward
 
         self.bonus += total_reward
