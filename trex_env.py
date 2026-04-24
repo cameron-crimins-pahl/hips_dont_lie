@@ -533,18 +533,18 @@ class TRexEnv:
 
         smoothness_weight  = 3
 
-        skull_y = skull_pos[1]
-        last_skull_y = getattr(self, "last_skull_y", skull_y)
-        horizontal_delta = skull_y - last_skull_y 
-        self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*400
+        # skull_y = skull_pos[1]
+        # last_skull_y = getattr(self, "last_skull_y", skull_y)
+        # horizontal_delta = skull_y - last_skull_y 
+        # self.last_skull_y = skull_y
+        # head_forward_reward += -abs(horizontal_delta)*400
 
         # if total_env_steps >3000000:
-        skull_z = skull_pos[2]
-        last_skull_z = getattr(self, "last_skull_z", skull_z)
-        vertical_delta = skull_z - last_skull_z 
-        self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)*700
+        # skull_z = skull_pos[2]
+        # last_skull_z = getattr(self, "last_skull_z", skull_z)
+        # vertical_delta = skull_z - last_skull_z 
+        # self.last_skull_z = skull_z
+        # head_forward_reward += -abs(vertical_delta)*700
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
@@ -557,13 +557,13 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 9
+        contact_reward = self._compute_contact_reward_with_more_toes() * 12
 
         # else:
             
             # contact_reward = self._compute_contact_reward() * 8
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 5
+        balance_reward = self._compute_dynamic_locomotion_reward() * 8
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
