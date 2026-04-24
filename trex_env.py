@@ -613,9 +613,18 @@ class TRexEnv:
 
             total_reward += 100.0 * forward_delta 
 
-        target_v = 2
-        v_reward = 200.0 * np.exp(-2.0 * (v - target_v)**2)
-        total_reward += v_reward
+
+        if 1.5 >v > .15:
+            total_reward+=100
+        elif 1.5<v<3:
+            total_reward +=50
+
+        else:
+            total_reward += -100
+
+        # target_v = 2
+        # v_reward = 200.0 * np.exp(-2.0 * (v - target_v)**2)
+        # total_reward += v_reward
 
         self.bonus += total_reward
         # BAD TOUCHING
