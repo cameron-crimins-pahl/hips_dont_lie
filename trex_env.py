@@ -165,6 +165,7 @@ class TRexEnv:
         self.last_hip_x = 0.0
         self.last_skull_y = 0.0
         self.last_skull_z = 0.0
+        self.foot="Left"
         return self._get_obs()
 
     def _is_unstable(self):
@@ -611,10 +612,10 @@ class TRexEnv:
 
         else:
 
-            total_reward += 100.0 * forward_delta 
+            total_reward += -200.0
 
 
-        if 1.5 >v > .15:
+        if 1.5 >v > .25:
             total_reward+=100
         elif 1.5<v<3:
             total_reward +=50
