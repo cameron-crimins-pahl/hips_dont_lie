@@ -532,7 +532,7 @@ class TRexEnv:
         total_env_steps  = self._get_cached_timestep()
         
 
-        smoothness_weight  = 3
+        smoothness_weight  = 4
 
         # skull_y = skull_pos[1]
         # last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -556,15 +556,15 @@ class TRexEnv:
 
             smoothness_weight=7
 
-        if total_env_steps > 3000000:
+        if total_env_steps > 30000000:
             
             contact_reward = self._compute_contact_reward_with_more_toes() * 12
 
         else:
             
-            contact_reward = self._compute_contact_reward() * 8
+            contact_reward = self._compute_contact_reward() * 10
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 5
+        balance_reward = self._compute_dynamic_locomotion_reward() * 7
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -615,10 +615,10 @@ class TRexEnv:
             total_reward += -200.0
 
 
-        if 1.5 >v > .25:
-            total_reward+=100
-        elif 1.5<v<3:
-            total_reward +=50
+        if 2 >v > .25:
+            total_reward+=75
+        elif 2<v<3:
+            total_reward +100
 
         else:
             total_reward += -100
@@ -635,8 +635,10 @@ class TRexEnv:
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
             if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 15.0
-            # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-            #     total_reward -= 2.5
+            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
+                total_reward -= 30
+            if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
+                total_reward -= 30
         return total_reward
 
     def _is_done(self):
