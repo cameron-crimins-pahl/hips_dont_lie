@@ -27,6 +27,8 @@ class TRexEnv:
         self._timestep_check_interval = 5000
         self._cached_timestep = 0
         self._steps_since_check = 0
+        self._steps_without_footsteps = 0
+        self._number_of_good_steps = 0
         
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -166,6 +168,10 @@ class TRexEnv:
         self.last_skull_y = 0.0
         self.last_skull_z = 0.0
         self.foot="Left"
+
+        self._steps_without_footsteps = 0
+        self._number_of_good_steps = 0
+
         return self._get_obs()
 
     def _is_unstable(self):
@@ -615,9 +621,10 @@ class TRexEnv:
             total_reward += -200.0
 
 
-        if 2 >v > .25:
+        if 2 > v > .25:
             total_reward+=75
-        elif 2<v<3:
+
+        elif 2 < v < 3:
             total_reward +100
 
         else:
@@ -687,6 +694,45 @@ class TRexEnv:
                 
                 if geom2_name in bad_toes and "footprint" in geom1_name:
                     return True
+                
+                if self._number_of_good_steps< 1:
+                    return True
+
+                if self._steps_without_footsteps>5:
+                    return True
+
+
+                
+        if self.current_step>30:
+
+            # if the bot goes to 44 steps without having touched a footprint, return true
+
+            for i in range(self.data.ncon):
+
+                contact = self.data.contact[i]
+
+                geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
+                geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
+                
+                if geom1_name in good_toes and "footprint" in geom2_name:
+
+                    self._number_of_good_steps +=1
+                    self._steps_without_footsteps=0
+                
+                elif geom2_name in good_toes and "footprint" in geom1_name:
+
+                    self._number_of_good_steps +=1
+                    self._steps_without_footsteps=0
+                    
+                    
+                else:
+                    self._steps_without_footsteps +=1
+
+
+
+
+                
+        
 
         if hip_height < 1:
             return True
