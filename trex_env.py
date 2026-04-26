@@ -618,7 +618,7 @@ class TRexEnv:
 
         else:
 
-            total_reward += -200.0
+            total_reward += -500.0
 
 
         if 2 > v > .25:
@@ -628,7 +628,7 @@ class TRexEnv:
             total_reward +100
 
         else:
-            total_reward += -100
+            total_reward += -500
 
         # target_v = 2
         # v_reward = 200.0 * np.exp(-2.0 * (v - target_v)**2)
