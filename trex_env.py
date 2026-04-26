@@ -564,13 +564,13 @@ class TRexEnv:
 
         if total_env_steps > 30000000:
             
-            contact_reward = self._compute_contact_reward_with_more_toes() * 12
+            contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
         else:
             
-            contact_reward = self._compute_contact_reward() * 10
+            contact_reward = self._compute_contact_reward() * 7
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 7
+        balance_reward = self._compute_dynamic_locomotion_reward() * 4
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
