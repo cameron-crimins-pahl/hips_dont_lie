@@ -521,11 +521,17 @@ class TRexEnv:
 
         smoothness_weight  = 2.5
 
+
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*5
+        
+        global_forward = np.array([1.0, 0.0, 0.0])
+        head_align = np.dot(head_forward_vec, global_forward)
+        head_tilt_up = max(0.0, head_forward_vec[2])  #  Z = looking up
+        
+        head_forward_reward = 20 * max(head_align, 0.0) - 5 * head_tilt_up
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
@@ -598,14 +604,17 @@ class TRexEnv:
 
         self.bonus += total_reward
         # BAD TOUCHING
-        # for i in range(self.data.ncon):
-        #     c = self.data.contact[i]
-        #     g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-        #     g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
         #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
         #         total_reward -= 5.0
-            # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-            #     total_reward -= 2.5
+            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
+                total_reward -= 2.5
+            if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
+                total_reward -= 5
+                
         return total_reward
 
     def _is_done(self):
