@@ -531,7 +531,7 @@ class TRexEnv:
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])  #  Z = looking up
         
-        head_forward_reward = 20 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 40 * max(head_align, 0.0) - 5 * head_tilt_up
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
