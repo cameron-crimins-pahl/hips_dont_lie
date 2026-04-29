@@ -50,8 +50,8 @@ class TRexEnv:
         self.toe_progress = {"toe_3_1_L_w": 0, "toe_3_1_R_x": 0}
         self.dt = self.model.opt.timestep
         
-        self.left_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "_1_L" in self.model.geom(id).name]
-        self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "_1_R" in self.model.geom(id).name]
+        self.left_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "L_w" in self.model.geom(id).name]
+        self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "R_w" in self.model.geom(id).name]
         self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
         self.com_velocity = 0
 
@@ -505,17 +505,17 @@ class TRexEnv:
         tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
 
-        head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
-        self.head_forward_vector = head_forward_vec
-        global_forward = np.array([1.0, 0.0, 0.0])
-        head_align = np.dot(head_forward_vec, global_forward)
+        # head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
+        # self.head_forward_vector = head_forward_vec
+        # global_forward = np.array([1.0, 0.0, 0.0])
+        # head_align = np.dot(head_forward_vec, global_forward)
 
-        head_forward_reward = 3 * max(head_align, 0.0)
+        # head_forward_reward = 3 * max(head_align, 0.0)
 
-        fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
-        hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
-        torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
-        neck2_pos = self.data.geom_xpos[self.model.geom("neck2").id]
+        fall_penalty    = -10.0 if skull_pos[2] < 1.75 else 0.0
+        hip_pos         = self.data.geom_xpos[self.model.geom("HIPS").id]
+        torso_pos       = self.data.geom_xpos[self.model.geom("torso1").id]
+        neck2_pos       = self.data.geom_xpos[self.model.geom("neck2").id]
 
         total_env_steps  = self.get_latest_timestep()
 
@@ -526,12 +526,15 @@ class TRexEnv:
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
+
+        xmat = self.data.xmat[self.model.body("skull")].reshape(3, 3)
+        head_forward_vec = xmat[:, 0] 
         
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])  #  Z = looking up
         
-        head_forward_reward = 40 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
