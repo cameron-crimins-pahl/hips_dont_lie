@@ -526,9 +526,8 @@ class TRexEnv:
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
-        print(self.data.xmat[self.model.body("skull")].reshape(3, 3))
 
-        xmat = self.data.xmat[self.model.body("skull")].reshape(3, 3)
+        xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
         
         head_forward_vec = xmat[:, 0] 
         
