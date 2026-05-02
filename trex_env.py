@@ -534,8 +534,16 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])  #  Z = looking up
-        
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
+
+        hip_xmat = self.data.xmat[self.model.body("HIPS").id].reshape(3, 3)
+
+        hip_forward_vec = hip_xmat[:, 0] 
+        hip_align = np.dot(hip_forward_vec, global_forward)
+        hip_tilt_up = max(0.0, hip_forward_vec[2])
+        hip_forward_reward = 60 * max(hip_align, 0.0) - 5 * hip_tilt_up
+
+
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
@@ -563,7 +571,7 @@ class TRexEnv:
 
         self.skull_score = balance_reward
 
-        total_reward = contact_reward + balance_reward + head_forward_reward
+        total_reward = contact_reward + balance_reward + head_forward_reward + hip_forward_reward
 
         if hip_pos[2]<2:
             total_reward += -10.0 * (0.3 - hip_pos[2])**2
@@ -615,7 +623,7 @@ class TRexEnv:
         #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
         #         total_reward -= 5.0
             if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-                total_reward -= 2.5
+                total_reward -= 3.5
             if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
                 total_reward -= 5
                 
