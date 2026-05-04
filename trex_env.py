@@ -50,8 +50,8 @@ class TRexEnv:
         self.toe_progress = {"toe_3_1_L_w": 0, "toe_3_1_R_x": 0}
         self.dt = self.model.opt.timestep
         
-        self.left_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "L_w" in self.model.geom(id).name]
-        self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "R_w" in self.model.geom(id).name]
+        self.left_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "L_z" in self.model.geom(id).name]
+        self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "R_x" in self.model.geom(id).name]
         self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
         self.com_velocity = 0
 

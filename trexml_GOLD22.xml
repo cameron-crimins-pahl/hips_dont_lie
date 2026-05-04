@@ -198,7 +198,7 @@
             <body name="toe_3_1_L">
               <joint name="toe_3_1_L" pos="-0.36 0.53 0.2" axis="0 1 0" range="0 .4"/>
               <geom name="toe_3_1_L" type="mesh" friction="1.9 0.4 0.15" mesh="toe_3_1_L"/>
-              <geom name="toe_3_1_L_z" size="0.05" pos="-0.36 0.53 0.2" mass="5" rgba="0 255 0 1"/>
+              <geom name="toe_3_1_L_z" size="0.1" pos="-0.36 0.53 0.2" mass="5" rgba="0 255 0 1"/>
               <geom name="toe_3_1_L_w" size="0.05" pos="0.21 0.53 0.14" mass="5" rgba="0 255 0 1"/>
               <!-- <site name="toe_3_1_L_site" pos="-0.23 0.03 0.0166"/> -->
               <body name="toe_2_1_L">
