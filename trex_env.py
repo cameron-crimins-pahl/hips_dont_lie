@@ -50,7 +50,7 @@ class TRexEnv:
         self.toe_progress = {"toe_3_1_L_w": 0, "toe_3_1_R_x": 0}
         self.dt = self.model.opt.timestep
         
-        self.left_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "L_z" in self.model.geom(id).name]
+        self.left_toe_names =  [self.model.geom(id).name for id in range(self.model.ngeom) if "L_z" in self.model.geom(id).name]
         self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "R_x" in self.model.geom(id).name]
         self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
         self.com_velocity = 0
@@ -541,7 +541,7 @@ class TRexEnv:
         hip_forward_vec = hip_xmat[:, 0] 
         hip_align = np.dot(hip_forward_vec, global_forward)
         hip_tilt_up = max(0.0, hip_forward_vec[2])
-        hip_forward_reward = 30 * max(hip_align, 0.0) - 2 * hip_tilt_up
+        hip_forward_reward = 20 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
 
 
