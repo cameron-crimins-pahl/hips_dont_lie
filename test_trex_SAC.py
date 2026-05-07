@@ -233,7 +233,7 @@ class TRexGymWrapper(gym.Env):
 
     def render(self):
         if self.render_mode == 'rgb_array':
-            self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_COM] = True
+            self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_COM] = True 
             self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_CONTACTPOINT] = True
             self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_ACTUATOR] = True
             self.renderer.update_scene(self.env.data, camera=CAMERA)
