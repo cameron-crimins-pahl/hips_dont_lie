@@ -541,7 +541,7 @@ class TRexEnv:
         hip_forward_vec = hip_xmat[:, 0] 
         hip_align = np.dot(hip_forward_vec, global_forward)
         hip_tilt_up = max(0.0, hip_forward_vec[2])
-        hip_forward_reward = max(hip_align, 0.0) - 5 * hip_tilt_up
+        hip_forward_reward = 15 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
@@ -558,7 +558,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 8.25
 
         # else:
             
@@ -611,10 +611,10 @@ class TRexEnv:
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -40
+            total_reward += -50
 
         if torso_pos[1]<hip_pos[1]:
-            total_reward += -20
+            total_reward += -50
 
         self.bonus += total_reward
         # BAD TOUCHING
