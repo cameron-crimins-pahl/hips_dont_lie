@@ -550,7 +550,7 @@ class TRexEnv:
         last_hip_z = getattr(self, "last_hip_z", hip_z)
         hip_vertical_delta = hip_z - last_hip_z 
         self.last_hip_z = hip_z
-        hip_vertical_reward += 20*(-abs(hip_vertical_delta))
+        hip_vertical_reward = 20*(-abs(hip_vertical_delta))
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
