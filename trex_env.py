@@ -77,6 +77,8 @@ class TRexEnv:
             
         if not hasattr(self, "last_skull_z"):
             self.last_skull_z = 0.0
+        if not hasattr(self, "last_hip_z"):
+            self.last_hip_z = 0.0
 
         if not hasattr(self, "last_action"):
             self.last_action=0
@@ -165,6 +167,7 @@ class TRexEnv:
         self.chain_score = 0.0
         self.dist_to_footprint = 0
         self.last_hip_x = 0.0
+        self.last_hip_z = 0.0
         self.last_skull_y = 0.0
         self.last_skull_z = 0.0
         self.foot="Left"
@@ -543,6 +546,12 @@ class TRexEnv:
         hip_tilt_up = max(0.0, hip_forward_vec[2])
         hip_forward_reward = 2 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
+        hip_z = hip_pos[2]
+        last_hip_z = getattr(self, "last_hip_z", hip_z)
+        hip_vertical_delta = hip_z - last_hip_z 
+        self.last_hip_z = hip_z
+        hip_vertical_reward += 20*(-abs(hip_vertical_delta))
+
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
         last_skull_z = getattr(self, "last_skull_z", skull_z)
@@ -611,9 +620,9 @@ class TRexEnv:
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -30
+            total_reward += -40
 
-        if torso_pos[1]<hip_pos[1]:
+        if torso_pos[2] < hip_pos[2]:
             total_reward += -30
 
         self.bonus += total_reward
@@ -628,6 +637,8 @@ class TRexEnv:
                 total_reward -= 3.5
             if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
                 total_reward -= 5
+            if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward += -100
                 
         return total_reward
 
