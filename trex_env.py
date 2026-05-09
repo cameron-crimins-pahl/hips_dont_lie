@@ -581,8 +581,8 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward + hip_forward_reward
 
-        if hip_pos[2]<2:
-            total_reward += -10.0 * (0.3 - hip_pos[2])**2
+        if hip_pos[2]<2.25:
+            total_reward += -20.0 * (0.3 - hip_pos[2])**2
 
         if skull_pos[2]< neck2_pos[2]:
             total_reward += -200
@@ -633,7 +633,7 @@ class TRexEnv:
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
         #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
         #         total_reward -= 5.0
-            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
+            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur","metatarsalL","metatarsalR"]):
                 total_reward -= 34
             if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
                 total_reward -= 5
