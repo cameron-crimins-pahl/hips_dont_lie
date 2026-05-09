@@ -508,8 +508,8 @@ class TRexEnv:
         tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
 
-        # head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
-        # self.head_forward_vector = head_forward_vec
+        head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
+        self.head_forward_vector = head_forward_vec
         # global_forward = np.array([1.0, 0.0, 0.0])
         # head_align = np.dot(head_forward_vec, global_forward)
 
@@ -634,7 +634,7 @@ class TRexEnv:
         #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
         #         total_reward -= 5.0
             if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-                total_reward -= 3.5
+                total_reward -= 34
             if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
                 total_reward -= 5
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
