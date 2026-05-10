@@ -550,7 +550,7 @@ class TRexEnv:
         last_hip_z = getattr(self, "last_hip_z", hip_z)
         hip_vertical_delta = hip_z - last_hip_z 
         self.last_hip_z = hip_z
-        hip_vertical_reward = 20*(-abs(hip_vertical_delta))
+        hip_vertical_reward = (-abs(hip_vertical_delta))
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
@@ -563,11 +563,12 @@ class TRexEnv:
         if total_env_steps> 10000000:
 
             smoothness_weight=3
+            
             hip_forward_reward = 20 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
         # else:
             
@@ -634,7 +635,7 @@ class TRexEnv:
         #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
         #         total_reward -= 5.0
             if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur","metatarsalL","metatarsalR"]):
-                total_reward -= 10
+                total_reward -= 5
             if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
                 total_reward -= 5
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
