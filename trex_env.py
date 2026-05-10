@@ -563,7 +563,7 @@ class TRexEnv:
         if total_env_steps> 10000000:
 
             smoothness_weight=3
-            
+
             hip_forward_reward = 20 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
         # if total_env_steps > 3000000:
@@ -583,7 +583,7 @@ class TRexEnv:
         total_reward = contact_reward + balance_reward + head_forward_reward + hip_forward_reward
 
         if hip_pos[2]<2:
-            total_reward += -20.0 * (0.3 - hip_pos[2])**2
+            total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
         if skull_pos[2]< neck2_pos[2]:
             total_reward += -100
