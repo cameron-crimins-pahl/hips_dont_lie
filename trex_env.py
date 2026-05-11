@@ -568,7 +568,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 7
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7.5
 
         # else:
             
@@ -583,7 +583,7 @@ class TRexEnv:
         total_reward = contact_reward + balance_reward + head_forward_reward + hip_forward_reward
 
         if hip_pos[2]<2:
-            total_reward += -10.0 * (0.3 - hip_pos[2])**2
+            total_reward += -15.0 * (0.3 - hip_pos[2])**2
 
         if skull_pos[2]< neck2_pos[2]:
             total_reward += -100
@@ -602,7 +602,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 185.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
@@ -681,7 +681,7 @@ class TRexEnv:
                 if geom2_name in bad_toes and "footprint" in geom1_name:
                     return True
 
-        if hip_height < 1:
+        if hip_height < 1.5:
             return True
         
         if self.current_step >= self.step_limit:
