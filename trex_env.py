@@ -568,7 +568,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
         # else:
             
@@ -628,7 +628,7 @@ class TRexEnv:
             total_reward += -35
 
         if torso_pos[1]>.1:
-            total_reward += -50
+            total_reward += -30
 
         self.bonus += total_reward
         # BAD TOUCHING
