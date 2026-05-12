@@ -617,7 +617,7 @@ class TRexEnv:
             total_reward += 150
 
         else:
-            
+
             total_reward += -10
 
         # if the skull is BEHIND the first torso then minus 100
@@ -625,7 +625,10 @@ class TRexEnv:
             total_reward += -40
 
         if torso_pos[2] < hip_pos[2]:
-            total_reward += -30
+            total_reward += -35
+
+        if torso_pos[1]>.1:
+            total_reward += -50
 
         self.bonus += total_reward
         # BAD TOUCHING
@@ -654,7 +657,7 @@ class TRexEnv:
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
-        if self.current_step > 50:
+        if self.current_step > 10:
             v = self.data.qvel[0]
 
             if v < 0.05:
