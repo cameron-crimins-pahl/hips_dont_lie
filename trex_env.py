@@ -544,7 +544,7 @@ class TRexEnv:
         hip_forward_vec = hip_xmat[:, 0] 
         hip_align = np.dot(hip_forward_vec, global_forward)
         hip_tilt_up = max(0.0, hip_forward_vec[2])
-        hip_forward_reward = 20 * max(hip_align, 0.0) - 5 * hip_tilt_up
+        hip_forward_reward = 10 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
         hip_z = hip_pos[2]
         last_hip_z = getattr(self, "last_hip_z", hip_z)
@@ -568,7 +568,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
         # else:
             
@@ -583,10 +583,10 @@ class TRexEnv:
         total_reward = contact_reward + balance_reward + head_forward_reward + hip_forward_reward
 
         if hip_pos[2]<2:
-            total_reward += -20.0 * (0.3 - hip_pos[2])**2
+            total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
         if skull_pos[2]< neck2_pos[2]:
-            total_reward += -75
+            total_reward += -50
 
         """next + points for 3 toes to contact each print
         add torso1 actuator and 1 more tail act
@@ -606,7 +606,7 @@ class TRexEnv:
 
         else:
 
-            total_reward += 50.0 * forward_delta 
+            total_reward += 25.0 * forward_delta 
 
         if 1.5 > v > .15:
 
@@ -628,7 +628,7 @@ class TRexEnv:
             total_reward += -35
 
         if torso_pos[1]>.1:
-            total_reward += -100
+            total_reward += -50
 
         self.bonus += total_reward
         # BAD TOUCHING
