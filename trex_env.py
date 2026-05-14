@@ -639,9 +639,9 @@ class TRexEnv:
         if torso_pos[1]>.1:
             total_reward += -50
 
-        NO_PRINT_PENALTY    = 200
+        NO_PRINT_PENALTY    = 10
         LINGER_THRESHOLD    = 15
-        LINGER_PENALTY_RATE = 20
+        LINGER_PENALTY_RATE = 2
 
         active_pairs = set()
         any_foot_on_print = False
