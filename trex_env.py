@@ -558,11 +558,11 @@ class TRexEnv:
         hip_vertical_reward = (-abs(hip_vertical_delta))
 
         # if total_env_steps >3000000:
-        skull_z = skull_pos[2]
-        last_skull_z = getattr(self, "last_skull_z", skull_z)
-        vertical_delta = skull_z - last_skull_z 
-        self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)
+        # skull_z = skull_pos[2]
+        # last_skull_z = getattr(self, "last_skull_z", skull_z)
+        # vertical_delta = skull_z - last_skull_z 
+        # self.last_skull_z = skull_z
+        # head_forward_reward += -abs(vertical_delta)
 
             # SKULL Y is LEFT and RIGHT
         if total_env_steps> 10000000:
@@ -573,7 +573,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 7
+        contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
         # else:
             
@@ -585,13 +585,14 @@ class TRexEnv:
 
         self.skull_score = balance_reward
 
-        total_reward = contact_reward + balance_reward + head_forward_reward + hip_forward_reward
+        total_reward = contact_reward + balance_reward + head_forward_reward 
+        #+ hip_forward_reward
 
         if hip_pos[2]<2:
             total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
         if skull_pos[2]< neck2_pos[2]:
-            total_reward += -50
+            total_reward += -25
 
         """next + points for 3 toes to contact each print
         add torso1 actuator and 1 more tail act
@@ -605,11 +606,7 @@ class TRexEnv:
         forward_delta = hip_x - last_hip_x
         self.last_hip_x = hip_x
 
-        if .25 > forward_delta > 0:
-
-            total_reward += 75.0 * forward_delta   # ~3 pts/step while moving forward
-
-        elif 1> forward_delta > .25:
+        if forward_delta > 0:
 
             total_reward += 175.0 * forward_delta
 
@@ -623,7 +620,7 @@ class TRexEnv:
 
         elif 1.5 < v < 3:
 
-            total_reward += 150
+            total_reward += 200
 
         else:
 
@@ -631,20 +628,13 @@ class TRexEnv:
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -40
+            total_reward += -25
 
         if torso_pos[2] < hip_pos[2]:
-            total_reward += -35
+            total_reward += -25
 
         if torso_pos[1]>.1:
             total_reward += -50
-
-        NO_PRINT_PENALTY    = 10
-        LINGER_THRESHOLD    = 15
-        LINGER_PENALTY_RATE = 2
-
-        active_pairs = set()
-        any_foot_on_print = False
 
         self.bonus += total_reward
         # BAD TOUCHING
@@ -654,31 +644,12 @@ class TRexEnv:
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
         #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
         #         total_reward -= 5.0
-            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur","metatarsalL","metatarsalR"]):
-                total_reward -= 5
-            if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
-                total_reward -= 5
+            # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur","metatarsalL","metatarsalR"]):
+            #     total_reward -= 5
+            # if ("femur" in (g1, g2)) and any(x in g1+g2 for x in ["torso3"]):
+            #     total_reward -= 5
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward += -100
-
-            foot = next((g for g in (g1, g2) if g in self.left_toe_names or g in self.right_toe_names), None)
-            prnt = next((g for g in (g1, g2) if "footprint" in g), None)
-
-            if foot and prnt:
-                any_foot_on_print = True
-                active_pairs.add((foot, prnt))
-                
-        if not any_foot_on_print:
-            total_reward -= NO_PRINT_PENALTY
-    
-        updated = {}
-        for pair in active_pairs:
-            updated[pair] = self._foot_print_steps.get(pair, 0) + 1
-            if updated[pair] > LINGER_THRESHOLD:
-                
-                total_reward -= LINGER_PENALTY_RATE * (updated[pair] - LINGER_THRESHOLD)
-
-        self._foot_print_steps = updated
 
         return total_reward
 
