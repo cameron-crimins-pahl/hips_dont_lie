@@ -29,6 +29,7 @@ class TRexEnv:
         self._steps_since_check = 0
         self._steps_without_footsteps = 0
         self._number_of_good_steps = 0
+        self._foot_print_steps = {}
         
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -64,6 +65,9 @@ class TRexEnv:
         
         step_duration = 0.8
         phase = (self.data.time % step_duration) / step_duration
+
+        if not hasattr(self, "_foot_print_steps"):
+            self._foot_print_steps = {}
         
         if not hasattr(self, "skull_score"):
             self.skull_score = 0
@@ -174,6 +178,7 @@ class TRexEnv:
 
         self._steps_without_footsteps = 0
         self._number_of_good_steps = 0
+        self._foot_print_steps = {} 
 
         return self._get_obs()
 
@@ -568,7 +573,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 5
 
         # else:
             
@@ -600,9 +605,13 @@ class TRexEnv:
         forward_delta = hip_x - last_hip_x
         self.last_hip_x = hip_x
 
-        if forward_delta > 0:
+        if .25 > forward_delta > 0:
 
-            total_reward += 200.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 75.0 * forward_delta   # ~3 pts/step while moving forward
+
+        elif 1> forward_delta > .25:
+
+            total_reward += 175.0 * forward_delta
 
         else:
 
@@ -630,6 +639,13 @@ class TRexEnv:
         if torso_pos[1]>.1:
             total_reward += -50
 
+        NO_PRINT_PENALTY    = 100
+        LINGER_THRESHOLD    = 15
+        LINGER_PENALTY_RATE = 20
+
+        active_pairs = set()
+        any_foot_on_print = False
+
         self.bonus += total_reward
         # BAD TOUCHING
         for i in range(self.data.ncon):
@@ -644,7 +660,25 @@ class TRexEnv:
                 total_reward -= 5
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward += -100
+
+            foot = next((g for g in (g1, g2) if g in self.left_toe_names or g in self.right_toe_names), None)
+            prnt = next((g for g in (g1, g2) if "footprint" in g), None)
+
+            if foot and prnt:
+                any_foot_on_print = True
+                active_pairs.add((foot, prnt))
+        if not any_foot_on_print:
+            total_reward -= NO_PRINT_PENALTY
+    
+        updated = {}
+        for pair in active_pairs:
+            updated[pair] = self._foot_print_steps.get(pair, 0) + 1
+            if updated[pair] > LINGER_THRESHOLD:
                 
+                total_reward -= LINGER_PENALTY_RATE * (updated[pair] - LINGER_THRESHOLD)
+
+        self._foot_print_steps = updated
+
         return total_reward
 
     def _is_done(self):
