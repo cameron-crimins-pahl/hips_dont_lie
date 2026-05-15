@@ -564,24 +564,27 @@ class TRexEnv:
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -30
+            total_reward += -20
 
         if skull_pos[2]< neck2_pos[2]:
-            total_reward += -30
+            total_reward += -20
 
         if torso_pos[1]>.1:
-            total_reward += -30
+            total_reward += -20
 
         self.bonus += total_reward
         # BAD TOUCHING
-        # for i in range(self.data.ncon):
-        #     c = self.data.contact[i]
-        #     g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-        #     g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-        #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-        #         total_reward -= 5.0
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward -= 5.0
             # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
             #     total_reward -= 2.5
+
+            if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward -= 5
         return total_reward
 
     def _is_done(self):
