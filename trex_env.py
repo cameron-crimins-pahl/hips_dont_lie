@@ -528,7 +528,7 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        if hip_pos[2]<2:
+        if hip_pos[2]<2.5:
             total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
         """next + points for 3 toes to contact each print
@@ -585,6 +585,7 @@ class TRexEnv:
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 5
+                
         return total_reward
 
     def _is_done(self):
