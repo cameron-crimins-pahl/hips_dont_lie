@@ -564,13 +564,13 @@ class TRexEnv:
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -15
+            total_reward += -20
 
         if skull_pos[2]< neck2_pos[2]:
-            total_reward += -15
+            total_reward += -20
 
         if torso_pos[1]>.1:
-            total_reward += -15
+            total_reward += -20
 
         self.bonus += total_reward
         # BAD TOUCHING
