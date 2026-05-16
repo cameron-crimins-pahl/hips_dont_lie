@@ -585,7 +585,7 @@ class TRexEnv:
             if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 5.0
             if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-                total_reward -= 5
+                total_reward -= 2.5
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 5
