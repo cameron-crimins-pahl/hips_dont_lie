@@ -400,7 +400,11 @@ class TRexEnv:
             self.last_foot_positions[target_side] = np.copy(swing_pos)
             self.last_step_side = target_side
             self.index = min(self.index + 1, len(footprints) - 1)
-            self.foot = "Right" if target_side == "Left" else "Left"
+            if target_side =="Left":
+                self.foot ="Right"
+            else:
+                self.foot ="Left"
+ 
             contact_detected = True
 
         return float(reward)
@@ -581,11 +585,11 @@ class TRexEnv:
             if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 5.0
             if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-                total_reward -= 2.5
+                total_reward -= 5
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 5
-                
+
         return total_reward
 
     def _is_done(self):
