@@ -146,6 +146,7 @@ class TRexEnv:
         self.last_hip_x = 0.0
         self.last_skull_y = 0.0
         self.last_skull_z = 0.0
+        self.foot="Left"
         return self._get_obs()
 
     def _is_unstable(self):
@@ -300,7 +301,14 @@ class TRexEnv:
                 self.last_foot_positions[target_side] = np.copy(swing_pos)
                 self.last_step_side = target_side
                 self.index = min(self.index + 1, len(footprints) - 1)
-                self.foot = "Right" if target_side == "Left" else "Left"
+
+                
+
+                if target_side =="Left":
+                    self.foot="Right"
+                else:
+                    self.foot ="Left"
+              
                 contact_detected = True
                 break
 
@@ -399,8 +407,9 @@ class TRexEnv:
             self.chain_score += completion_bonus + multi_toe_bonus
             self.last_foot_positions[target_side] = np.copy(swing_pos)
             self.last_step_side = target_side
+
             self.index = min(self.index + 1, len(footprints) - 1)
-            if target_side =="Left":
+            if self.foot =="Left":
                 self.foot ="Right"
             else:
                 self.foot ="Left"
@@ -532,8 +541,8 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        if hip_pos[2]<2.5:
-            total_reward += -10.0 * (0.3 - hip_pos[2])**2
+        if hip_pos[2]<2:
+            total_reward += -10.0
 
         """next + points for 3 toes to contact each print
         add torso1 actuator and 1 more tail act
@@ -568,13 +577,13 @@ class TRexEnv:
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -20
+            total_reward += -15
 
         if skull_pos[2]< neck2_pos[2]:
-            total_reward += -20
+            total_reward += -15
 
         if torso_pos[1]>.1:
-            total_reward += -20
+            total_reward += -15
 
         self.bonus += total_reward
         # BAD TOUCHING
