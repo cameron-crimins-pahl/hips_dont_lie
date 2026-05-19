@@ -577,7 +577,7 @@ class TRexEnv:
             total_reward += 150
 
         else:
-            total_reward += -10
+            total_reward += -20
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
@@ -587,6 +587,9 @@ class TRexEnv:
             total_reward += -15
 
         if torso_pos[1]>.1:
+            total_reward += -15
+
+        if torso_pos[2]< hip_pos[2]:
             total_reward += -15
 
         self.bonus += total_reward
