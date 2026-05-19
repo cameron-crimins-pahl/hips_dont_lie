@@ -147,6 +147,9 @@ class TRexEnv:
         self.last_skull_y = 0.0
         self.last_skull_z = 0.0
         self.foot="Left"
+
+        self._foot_print_steps = {}
+
         return self._get_obs()
 
     def _is_unstable(self):
@@ -589,11 +592,19 @@ class TRexEnv:
         if torso_pos[1]>.1:
             total_reward += -15
 
-        if torso_pos[2]< hip_pos[2]:
-            total_reward += -15
-
         self.bonus += total_reward
-        # BAD TOUCHING
+
+        NO_PRINT_PENALTY    = 5.0     
+        LINGER_THRESHOLD    = 15      
+        LINGER_PENALTY_RATE = 0.2   
+
+        if not hasattr(self, "_foot_print_steps"):
+            self._foot_print_steps = {}
+
+        active_pairs = set()
+        any_foot_on_print = False
+
+        # PENALIZE THE WRONG STUFF ON THE GROUND
         for i in range(self.data.ncon):
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
@@ -605,6 +616,23 @@ class TRexEnv:
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 10
+
+            foot = next((g for g in (g1, g2) if g in self.left_toe_names or g in self.right_toe_names), None)
+            prnt = next((g for g in (g1, g2) if "footprint" in g), None)
+
+            if foot and prnt:
+                any_foot_on_print = True
+                active_pairs.add((foot, prnt))
+    
+        if not any_foot_on_print:
+            total_reward -= NO_PRINT_PENALTY
+
+        updated = {}
+        for pair in active_pairs:
+            updated[pair] = self._foot_print_steps.get(pair, 0) + 1
+            if updated[pair] > LINGER_THRESHOLD:
+                total_reward -= LINGER_PENALTY_RATE * (updated[pair] - LINGER_THRESHOLD)
+        self._foot_print_steps = updated
 
         return total_reward
 
