@@ -354,7 +354,7 @@ def train_trex():
     def make_env():
         return TRexGymWrapper(XML_PATH, curriculum_level=1)
 
-    env = make_vec_env(make_env, n_envs=1)
+    env = make_vec_env(make_env, n_envs=4)
 
     n_actions = env.action_space.shape[0]
 
