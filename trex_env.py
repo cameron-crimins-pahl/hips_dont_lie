@@ -594,9 +594,9 @@ class TRexEnv:
 
         self.bonus += total_reward
 
-        NO_PRINT_PENALTY    = 5.0     
+        NO_PRINT_PENALTY    = 40     
         LINGER_THRESHOLD    = 15      
-        LINGER_PENALTY_RATE = 0.2   
+        LINGER_PENALTY_RATE = 15   
 
         if not hasattr(self, "_foot_print_steps"):
             self._foot_print_steps = {}
@@ -616,6 +616,9 @@ class TRexEnv:
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 10
+
+
+            # this should really be if not toe names + footprints, minus 100
 
             foot = next((g for g in (g1, g2) if g in self.left_toe_names or g in self.right_toe_names), None)
             prnt = next((g for g in (g1, g2) if "footprint" in g), None)
