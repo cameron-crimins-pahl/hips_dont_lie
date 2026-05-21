@@ -545,11 +545,11 @@ class TRexEnv:
         total_reward = contact_reward + balance_reward + head_forward_reward
 
         if  2.5> hip_pos[2]>2:
-            total_reward +=-15
+            total_reward += -50
 
 
         if hip_pos[2]<2:
-            total_reward += -20.0
+            total_reward += -100
 
         """next + points for 3 toes to contact each print
         add torso1 actuator and 1 more tail act
@@ -605,7 +605,7 @@ class TRexEnv:
                 total_reward -= 15
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 30
+                total_reward -= 100
 
         self.bonus += total_reward
         return total_reward
