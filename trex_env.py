@@ -530,7 +530,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
         # else:
             
@@ -544,7 +544,7 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        if   hip_pos[2]>2.25:
+        if hip_pos[2]>2.25:
             total_reward += 5
 
 
@@ -605,7 +605,7 @@ class TRexEnv:
                 total_reward -= 10
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 30
+                total_reward -= 10
 
         self.bonus += total_reward
         return total_reward
