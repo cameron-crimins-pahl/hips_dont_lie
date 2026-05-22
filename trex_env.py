@@ -530,7 +530,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7.5
 
         # else:
             
@@ -581,7 +581,7 @@ class TRexEnv:
 
         else:
 
-            total_reward += -10
+            total_reward += -100
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
@@ -605,7 +605,7 @@ class TRexEnv:
                 total_reward -= 10
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 10
+                total_reward -= 100
 
         self.bonus += total_reward
         return total_reward
