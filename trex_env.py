@@ -530,7 +530,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 7
+        contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
         # else:
             
