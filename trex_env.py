@@ -50,6 +50,10 @@ class TRexEnv:
         self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
         self.com_velocity = 0
 
+        print(self.left_toe_names)
+        print(self.right_toe_names)
+        sys.exit()
+
         mujoco.mj_step(self.model, self.data)
         mujoco.mj_resetData(self.model, self.data)
 
@@ -530,7 +534,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 7.5
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
         # else:
             
@@ -618,7 +622,7 @@ class TRexEnv:
 
         good_toes = ["metatarsalL_w","toe_3_1_L_w","toe_3_1_L_z","toe_2_1_L_z","toe_2_1_L_w",
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
-                     "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
+                     "toe_2_1_R_x","toe_2_1_R_w","toe_4_1_R_x","toe_4_1_R_w"]
 
         if self.current_step >25:
             v = self.data.qvel[0]
