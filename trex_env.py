@@ -153,6 +153,9 @@ class TRexEnv:
         self.foot="Left"
 
         self._foot_print_steps = {}
+        self.low_velocity_steps = 0
+        self.last_fp_dist = None
+        self.last_index = 0
 
         return self._get_obs()
 
@@ -361,8 +364,7 @@ class TRexEnv:
 
         if hasattr(self, "last_fp_dist") and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
-            reward += 10.0 * max(0.0, improvement)
-        
+            reward += 10.0 * improvement
         self.last_fp_dist = dist
         self.last_index = self.index
 
@@ -573,19 +575,23 @@ class TRexEnv:
 
         else:
 
-            total_reward += 25.0 * forward_delta 
+            total_reward += 25.0 * forward_delta
 
-        if 1.5 > v > .15:
+        v_target_speed = 2.5
+        v_sigma = 0.6
+        total_reward += 120.0 * np.exp(-((v - v_target_speed) ** 2) / (2 * v_sigma ** 2))
 
-            total_reward +=75
+        # if 1.5 > v > .15:
 
-        elif 1.5 < v < 3:
+        #     total_reward +=75
 
-            total_reward += 150
+        # elif 1.5 < v < 3:
 
-        else:
+        #     total_reward += 150
 
-            total_reward += -100
+        # else:
+
+        #     total_reward += -100
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
@@ -625,15 +631,16 @@ class TRexEnv:
                      "toe_2_1_R_x","toe_2_1_R_w","toe_4_1_R_x","toe_4_1_R_w"]
 
         if self.current_step >25:
+
             v = self.data.qvel[0]
 
             if v < 0.05:
 
-                # self.low_velocity_steps = self.low_velocity_steps + 1
+                self.low_velocity_steps = self.low_velocity_steps + 1
 
-                # if self.low_velocity_steps > 3:
+                if self.low_velocity_steps > 5:
 
-                return True
+                    return True
 
             else:
 
