@@ -50,10 +50,6 @@ class TRexEnv:
         self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
         self.com_velocity = 0
 
-        print(self.left_toe_names)
-        print(self.right_toe_names)
-        sys.exit()
-
         mujoco.mj_step(self.model, self.data)
         mujoco.mj_resetData(self.model, self.data)
 
