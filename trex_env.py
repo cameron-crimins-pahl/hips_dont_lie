@@ -150,7 +150,7 @@ class TRexEnv:
 
         self._foot_print_steps = {}
         self.low_velocity_steps = 0
-        self.last_fp_dist = None
+        self.last_fp_dist = 0
         self.last_index = 0
 
         return self._get_obs()
@@ -361,6 +361,7 @@ class TRexEnv:
         if hasattr(self, "last_fp_dist") and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
             reward += 10.0 * improvement
+
         self.last_fp_dist = dist
         self.last_index = self.index
 
