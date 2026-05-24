@@ -407,7 +407,7 @@ class TRexEnv:
             self.feet_contact = target_pos
             self.footprint_score = target_side
 
-            completion_bonus = 500 * (self.index + 1)
+            completion_bonus = 250 * (self.index + 1)
             multi_toe_bonus = 15 * (contact_count - 1)
             reward += completion_bonus + multi_toe_bonus
             self.chain_score += completion_bonus + multi_toe_bonus
