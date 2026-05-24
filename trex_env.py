@@ -407,7 +407,7 @@ class TRexEnv:
             self.feet_contact = target_pos
             self.footprint_score = target_side
 
-            completion_bonus = 200 * (self.index + 1)
+            completion_bonus = 500 * (self.index + 1)
             multi_toe_bonus = 15 * (contact_count - 1)
             reward += completion_bonus + multi_toe_bonus
             self.chain_score += completion_bonus + multi_toe_bonus
@@ -533,7 +533,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 7
+        contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
         # else:
             
@@ -612,7 +612,7 @@ class TRexEnv:
                 total_reward -= 10
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 100
+                total_reward -= 500
 
         self.bonus += total_reward
         return total_reward
