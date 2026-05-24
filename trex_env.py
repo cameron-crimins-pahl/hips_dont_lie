@@ -574,21 +574,21 @@ class TRexEnv:
 
             total_reward += 25.0 * forward_delta
 
-        v_target_speed = 2.5
-        v_sigma = 0.6
-        total_reward += 120.0 * np.exp(-((v - v_target_speed) ** 2) / (2 * v_sigma ** 2))
+        # v_target_speed = 2.5
+        # v_sigma = 0.6
+        # total_reward += 120.0 * np.exp(-((v - v_target_speed) ** 2) / (2 * v_sigma ** 2))
 
-        # if 1.5 > v > .15:
+        if 1.5 > v > .15:
 
-        #     total_reward +=75
+            total_reward +=75
 
-        # elif 1.5 < v < 3:
+        elif 1.5 < v < 3:
 
-        #     total_reward += 150
+            total_reward += 150
 
-        # else:
+        else:
 
-        #     total_reward += -100
+            total_reward += -100
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
