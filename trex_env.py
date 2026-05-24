@@ -574,10 +574,6 @@ class TRexEnv:
 
             total_reward += 25.0 * forward_delta
 
-        # v_target_speed = 2.5
-        # v_sigma = 0.6
-        # total_reward += 120.0 * np.exp(-((v - v_target_speed) ** 2) / (2 * v_sigma ** 2))
-
         if 1.5 > v > .15:
 
             total_reward +=75
@@ -598,7 +594,7 @@ class TRexEnv:
             total_reward += -15
 
         if torso_pos[1]>.1:
-            total_reward += -15
+            total_reward += -150
 
         
         # PENALIZE THE WRONG STUFF ON THE GROUND
