@@ -617,7 +617,7 @@ class TRexEnv:
                 toe_pads.append("R_x")
 
         if len(toe_pads)<1:
-            total_reward+= -500
+            total_reward+= -100
 
         self.bonus += total_reward
         return total_reward
