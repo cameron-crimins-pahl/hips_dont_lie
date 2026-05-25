@@ -596,7 +596,7 @@ class TRexEnv:
         if torso_pos[1]>.1:
             total_reward += -150
 
-        
+        toe_pads=[]
         # PENALIZE THE WRONG STUFF ON THE GROUND
         for i in range(self.data.ncon):
             c = self.data.contact[i]
@@ -609,6 +609,15 @@ class TRexEnv:
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 500
+
+            if ("L_z" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
+                toe_pads.append("L_z")
+
+            if ("R_x" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
+                toe_pads.append("R_x")
+
+        if len(toe_pads)<1:
+            total_reward+= -500
 
         self.bonus += total_reward
         return total_reward
