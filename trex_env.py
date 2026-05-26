@@ -531,6 +531,29 @@ class TRexEnv:
 
             smoothness_weight=3
 
+            toe_pads=[]
+
+            for i in range(self.data.ncon):
+                c = self.data.contact[i]
+                g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+                g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+                if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                    total_reward -= 5.0
+                if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
+                    total_reward -= 10
+
+                if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                    total_reward -= 500
+
+            #     if ("L_z" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
+            #         toe_pads.append("L_z")
+
+            #     if ("R_x" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
+            #         toe_pads.append("R_x")
+
+            # if len(toe_pads)<1:
+            #     total_reward+= -100
+
         # if total_env_steps > 3000000:
             
         contact_reward = self._compute_contact_reward_with_more_toes() * 8
@@ -596,28 +619,7 @@ class TRexEnv:
         if torso_pos[1]>.1:
             total_reward += -150
 
-        toe_pads=[]
-        # PENALIZE THE WRONG STUFF ON THE GROUND
-        for i in range(self.data.ncon):
-            c = self.data.contact[i]
-            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 5.0
-            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-                total_reward -= 10
 
-            if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 500
-
-            if ("L_z" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
-                toe_pads.append("L_z")
-
-            if ("R_x" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
-                toe_pads.append("R_x")
-
-        if len(toe_pads)<1:
-            total_reward+= -100
 
         self.bonus += total_reward
         return total_reward
