@@ -361,7 +361,7 @@ def train_trex():
     model = SAC(
         "MlpPolicy",
         env,
-        learning_rate=1e-4,
+        learning_rate=1e-3,
         learning_starts=5000,
         buffer_size=8000000,
         batch_size=256,
