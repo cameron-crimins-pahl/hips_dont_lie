@@ -364,7 +364,7 @@ def train_trex():
         learning_rate=1e-3,
         learning_starts=20000,
         buffer_size=8000000,
-        batch_size=128,
+        batch_size=512,
         tau=0.005,
         train_freq=(1, "step"),
         gradient_steps=4,

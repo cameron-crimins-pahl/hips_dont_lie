@@ -595,7 +595,7 @@ class TRexEnv:
 
         else:
 
-            total_reward += 25.0 * forward_delta
+            total_reward += 50.0 * forward_delta
 
         if 1.5 > v > .15:
 
@@ -607,7 +607,7 @@ class TRexEnv:
 
         else:
 
-            total_reward += -100
+            total_reward += -250
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
