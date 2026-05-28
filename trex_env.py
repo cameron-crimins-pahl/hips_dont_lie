@@ -468,7 +468,11 @@ class TRexEnv:
         target_pos, target_side = footprints[self.index]
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
         heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
-        swing_pos = heelL if target_side == "Left" else heelR
+
+        if target_side == "Left":
+            swing_pos = heelL  
+        else:
+            swing_pos = heelR
 
         dt = self.model.opt.timestep
         swing_vel = (swing_pos - getattr(self, "prev_swing_pos_reg", swing_pos)) / dt
@@ -478,7 +482,7 @@ class TRexEnv:
         vec_to_target /= (np.linalg.norm(vec_to_target) + 1e-6)
         v_forward = np.dot(swing_vel[:2], vec_to_target)
         if v_forward < 0:
-            reg_reward -= 2.0 * abs(v_forward)
+            reg_reward -= 3.0 * abs(v_forward)
 
         return float(reg_reward)
 
@@ -556,7 +560,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 5
 
         # else:
             
