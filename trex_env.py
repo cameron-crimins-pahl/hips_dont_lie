@@ -535,19 +535,19 @@ class TRexEnv:
 
             smoothness_weight=3
 
-            toe_pads=[]
+            # toe_pads=[]
 
-            for i in range(self.data.ncon):
-                c = self.data.contact[i]
-                g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-                g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-                if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                    total_reward -= 5.0
-                if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-                    total_reward -= 10
+            # for i in range(self.data.ncon):
+            #     c = self.data.contact[i]
+            #     g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+            #     g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+            #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+            #         total_reward -= 5.0
+            #     if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
+            #         total_reward -= 10
 
-                if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                    total_reward -= 500
+            #     if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+            #         total_reward -= 500
 
             #     if ("L_z" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
             #         toe_pads.append("L_z")
@@ -566,7 +566,7 @@ class TRexEnv:
             
             # contact_reward = self._compute_contact_reward() * 8
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 5
+        balance_reward = self._compute_dynamic_locomotion_reward() * 6
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -618,7 +618,7 @@ class TRexEnv:
             total_reward += -15
 
         if skull_pos[2]< neck2_pos[2]:
-            total_reward += -15
+            total_reward += -150
 
         if torso_pos[1]>.1:
             total_reward += -150
