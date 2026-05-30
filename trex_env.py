@@ -547,31 +547,6 @@ class TRexEnv:
         if total_env_steps> 10000000:
 
             smoothness_weight=3
-
-            # toe_pads=[]
-
-            # for i in range(self.data.ncon):
-            #     c = self.data.contact[i]
-            #     g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-            #     g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-            #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-            #         total_reward -= 5.0
-            #     if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-            #         total_reward -= 10
-
-            #     if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-            #         total_reward -= 500
-
-            #     if ("L_z" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
-            #         toe_pads.append("L_z")
-
-            #     if ("R_x" in (g1, g2)) and any(x in g1+g2 for x in self.footprints):
-            #         toe_pads.append("R_x")
-
-            # if len(toe_pads)<1:
-            #     total_reward+= -100
-
-        # if total_env_steps > 3000000:
             
         contact_reward = self._compute_contact_reward_with_more_toes() * 9
 
@@ -620,7 +595,7 @@ class TRexEnv:
         # training the bot to glide past prints rather than load a foot. This has
         # no cliff and no negative floor: slowing to plant costs a little reward
         # instead of falling off a ledge. Raise v_target_speed for speed studies.
-        v_target_speed = 1.0
+        v_target_speed = 2.0
         v_sigma = 0.6
         total_reward += 150.0 * np.exp(-((v - v_target_speed) ** 2) / (2 * v_sigma ** 2))
 
