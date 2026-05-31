@@ -300,13 +300,12 @@ class TRexEnv:
 
         reward = gate * skill
 
-
         planted, contact_count = self._foot_planted(target_side)
         
         if planted and phase > 0.6:
             xy_err = float(np.linalg.norm(swing[:2] - target_pos[:2]))
-            plant_bonus = 5.0 * np.exp(-5.0 * xy_err)        
-            multi_toe   = 0.2 * max(contact_count - 1, 0)    
+            plant_bonus = 10.0 * np.exp(-5.0 * xy_err)        
+            multi_toe   = 2 * max(contact_count - 1, 0)    
             reward += plant_bonus + multi_toe
             self.chain_score += plant_bonus + multi_toe   
             self.last_foot_positions[target_side] = np.copy(swing)
@@ -338,11 +337,11 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            reward += 3 * forward_delta   # ~3 pts/step while moving forward
+            reward += forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            reward += 2 * forward_delta
+            reward += forward_delta
 
         self.skull_score = reward     
         self.bonus += reward            
