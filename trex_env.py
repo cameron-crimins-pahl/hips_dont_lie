@@ -337,7 +337,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            reward += forward_delta* .75   # ~3 pts/step while moving forward
+            reward += forward_delta # ~3 pts/step while moving forward
 
         else:
 
