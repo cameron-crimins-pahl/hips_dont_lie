@@ -338,11 +338,11 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            reward += 20.0 * forward_delta   # ~3 pts/step while moving forward
+            reward += 3 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
-            reward += 5.0 * forward_delta
+            reward += 2 * forward_delta
 
         self.skull_score = reward     
         self.bonus += reward            
