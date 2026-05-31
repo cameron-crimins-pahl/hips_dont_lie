@@ -56,9 +56,6 @@ class TRexEnv:
         self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "R_x" in self.model.geom(id).name]
         self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
 
-        # Insurance: a silent asymmetry here used to mask a whole side of contact
-        # detection. If the XML naming ever drifts, crash loudly at startup
-        # instead of training a blind foot for days.
         assert len(self.left_toe_names) == len(self.right_toe_names), \
             f"Asymmetric toe detection — L={self.left_toe_names} R={self.right_toe_names}"
 
@@ -239,15 +236,16 @@ class TRexEnv:
 
 
     def _compute_reward(self, action):
-
+       
+        
         if not hasattr(self, "footprints"):
             self._get_obs()
 
         phase = (self.data.time % self.step_duration) / self.step_duration
 
         target_pos, target_side = self.footprints[self.index]
-        self.steppe = f"footprint{self.index + 1}" 
-        self.foot   = target_side                     
+        self.steppe = f"footprint{self.index + 1}"
+        self.foot   = target_side
 
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
         heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
@@ -258,56 +256,48 @@ class TRexEnv:
         hip   = self.data.geom_xpos[self.model.geom("HIPS").id]
         torso = self.data.geom_xpos[self.model.geom("torso1").id]
 
-   
         xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
         head_forward_vec = xmat[:, 0]
         self.head_forward_vector = head_forward_vec
         head_align = float(np.dot(head_forward_vec, np.array([1.0, 0.0, 0.0])))
         self.head_align = head_align
 
+        xy_err = float(np.linalg.norm(swing[:2] - target_pos[:2]))
+        self.dist_to_footprint = round(xy_err, 3)
 
-        prev_pos, _ = self.footprints[max(self.index - 2, 0)]
-        ref_xy = (1.0 - phase) * prev_pos[:2] + phase * target_pos[:2]
-        ref_z  = target_pos[2] + self.swing_height * np.sin(np.pi * phase)
-        ref    = np.array([ref_xy[0], ref_xy[1], ref_z])
-        track_err = float(np.linalg.norm(swing - ref))
-
-    
-        self.dist_to_footprint = round(float(np.linalg.norm(swing[:2] - target_pos[:2])), 3)
-
-  
-        r_track  = np.exp(-3.0 * track_err)                                    
-        r_head   = max(head_align, 0.0)                                        
+        r_head   = max(head_align, 0.0)
         r_speed  = np.exp(-((self.data.qvel[0] - self.target_speed) ** 2) / (2 * 0.6 ** 2))
-        r_height = np.exp(-2.0 * abs(hip[2] - self.target_hip_height))        
-
-        skill = (0.45 * r_track +
-                 0.20 * r_head  +
-                 0.20 * r_speed +
-                 0.15 * r_height)
-        
-
-  
-
+        r_height = np.exp(-2.0 * abs(hip[2] - self.target_hip_height))
+        skill = (0.40 * r_head + 0.35 * r_speed + 0.25 * r_height)
 
         gate = 1.0
-
         if skull[2] < neck2[2]:
             gate = 0.0
-
         if skull[0] < torso[0]:
-            gate *= 0.5   
-
+            gate *= 0.5
         reward = gate * skill
 
+        hip_x = hip[0]
+        last_hip_x = getattr(self, 'last_hip_x', hip_x)
+        forward_delta = hip_x - last_hip_x
+        self.last_hip_x = hip_x
+        if forward_delta > 0:
+            reward += forward_delta    
+        else:
+            reward += forward_delta   
+
+   
+        if self.last_fp_dist is not None and self.last_index == self.index:
+            reward += 10.0 * (self.last_fp_dist - xy_err)
+        self.last_fp_dist = xy_err
+        self.last_index = self.index
+
         planted, contact_count = self._foot_planted(target_side)
-        
         if planted and phase > 0.6:
-            xy_err = float(np.linalg.norm(swing[:2] - target_pos[:2]))
-            plant_bonus = 20.0 * np.exp(-5.0 * xy_err)        
-            multi_toe   = 2 * max(contact_count - 1, 0)    
+            plant_bonus = 200.0 * np.exp(-5.0 * xy_err)     # peaks at print center
+            multi_toe   = 15.0 * max(contact_count - 1, 0)  # reward full-foot contact
             reward += plant_bonus + multi_toe
-            self.chain_score += plant_bonus + multi_toe   
+            self.chain_score += plant_bonus + multi_toe
             self.last_foot_positions[target_side] = np.copy(swing)
             self.last_step_side = target_side
             self.feet_contact = target_pos
@@ -326,25 +316,8 @@ class TRexEnv:
             if ("_k" in (g1, g2)) and "floor" in g1 + g2:
                 reward -= 2.0
 
-        
-        hip_x = hip[0]
-
-        last_hip_x = getattr(self, 'last_hip_x', hip_x)
-
-        forward_delta = hip_x - last_hip_x
-
-        self.last_hip_x = hip_x
-
-        if forward_delta > 0:
-
-            reward += forward_delta # ~3 pts/step while moving forward
-
-        else:
-
-            reward += forward_delta
-
-        self.skull_score = reward     
-        self.bonus += reward            
+        self.skull_score = reward
+        self.bonus += reward
         return float(reward)
 
   
