@@ -327,7 +327,8 @@ class TRexEnv:
             if ("_k" in (g1, g2)) and "floor" in g1 + g2:
                 reward -= 2.0
 
-              hip_x = hip[0]
+        
+        hip_x = hip[0]
 
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
 
