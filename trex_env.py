@@ -287,21 +287,7 @@ class TRexEnv:
                  0.15 * r_height)
         
 
-        hip_x = hip[0]
-
-        last_hip_x = getattr(self, 'last_hip_x', hip_x)
-
-        forward_delta = hip_x - last_hip_x
-
-        self.last_hip_x = hip_x
-
-        if forward_delta > 0:
-
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
-
-        else:
-
-            total_reward += 50.0 * forward_delta
+  
 
 
         gate = 1.0
@@ -340,6 +326,22 @@ class TRexEnv:
                 reward -= 0.5
             if ("_k" in (g1, g2)) and "floor" in g1 + g2:
                 reward -= 2.0
+
+              hip_x = hip[0]
+
+        last_hip_x = getattr(self, 'last_hip_x', hip_x)
+
+        forward_delta = hip_x - last_hip_x
+
+        self.last_hip_x = hip_x
+
+        if forward_delta > 0:
+
+            reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+
+        else:
+
+            reward += 50.0 * forward_delta
 
         self.skull_score = reward     
         self.bonus += reward            
