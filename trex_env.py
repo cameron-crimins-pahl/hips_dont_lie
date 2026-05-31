@@ -304,7 +304,7 @@ class TRexEnv:
         
         if planted and phase > 0.6:
             xy_err = float(np.linalg.norm(swing[:2] - target_pos[:2]))
-            plant_bonus = 10.0 * np.exp(-5.0 * xy_err)        
+            plant_bonus = 20.0 * np.exp(-5.0 * xy_err)        
             multi_toe   = 2 * max(contact_count - 1, 0)    
             reward += plant_bonus + multi_toe
             self.chain_score += plant_bonus + multi_toe   
@@ -337,7 +337,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            reward += forward_delta   # ~3 pts/step while moving forward
+            reward += forward_delta* .75   # ~3 pts/step while moving forward
 
         else:
 
