@@ -282,7 +282,7 @@ class TRexEnv:
         forward_delta = hip_x - last_hip_x
         self.last_hip_x = hip_x
         if forward_delta > 0:
-            reward += forward_delta    
+            reward += forward_delta+1
         else:
             reward += forward_delta   
 
@@ -294,7 +294,7 @@ class TRexEnv:
 
         planted, contact_count = self._foot_planted(target_side)
         if planted and phase > 0.6:
-            plant_bonus = 8.0 * np.exp(-5.0 * xy_err)     # peaks at print center
+            plant_bonus = 10 * np.exp(-5.0 * xy_err)     # peaks at print center
             multi_toe   = 5.0 * max(contact_count - 1, 0)  # reward full-foot contact
             reward += plant_bonus + multi_toe
             self.chain_score += plant_bonus + multi_toe
