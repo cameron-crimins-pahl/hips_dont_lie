@@ -237,7 +237,6 @@ class TRexEnv:
 
     def _compute_reward(self, action):
        
-        
         if not hasattr(self, "footprints"):
             self._get_obs()
 
@@ -294,8 +293,8 @@ class TRexEnv:
 
         planted, contact_count = self._foot_planted(target_side)
         if planted and phase > 0.6:
-            plant_bonus = 200.0 * np.exp(-5.0 * xy_err)     # peaks at print center
-            multi_toe   = 15.0 * max(contact_count - 1, 0)  # reward full-foot contact
+            plant_bonus = 10.0 * np.exp(-5.0 * xy_err)     # peaks at print center
+            multi_toe   = 5.0 * max(contact_count - 1, 0)  # reward full-foot contact
             reward += plant_bonus + multi_toe
             self.chain_score += plant_bonus + multi_toe
             self.last_foot_positions[target_side] = np.copy(swing)
