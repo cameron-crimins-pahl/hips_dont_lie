@@ -278,6 +278,7 @@ class TRexEnv:
 
         hip_x = hip[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
+
         forward_delta = hip_x - last_hip_x
         self.last_hip_x = hip_x
         if forward_delta > 0:
@@ -293,7 +294,7 @@ class TRexEnv:
 
         planted, contact_count = self._foot_planted(target_side)
         if planted and phase > 0.6:
-            plant_bonus = 10.0 * np.exp(-5.0 * xy_err)     # peaks at print center
+            plant_bonus = 8.0 * np.exp(-5.0 * xy_err)     # peaks at print center
             multi_toe   = 5.0 * max(contact_count - 1, 0)  # reward full-foot contact
             reward += plant_bonus + multi_toe
             self.chain_score += plant_bonus + multi_toe
@@ -313,7 +314,7 @@ class TRexEnv:
             if ("HIPS" in (g1, g2)) and any(x in g1 + g2 for x in ["tibia", "femur"]):
                 reward -= 0.5
             if ("_k" in (g1, g2)) and "floor" in g1 + g2:
-                reward -= 2.0
+                reward -= 10
 
         self.skull_score = reward
         self.bonus += reward
