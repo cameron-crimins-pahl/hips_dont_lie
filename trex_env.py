@@ -493,10 +493,8 @@ class TRexEnv:
 
         if hasattr(self, "last_fp_dist") and self.last_fp_dist is not None and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
-            reward += 10.0 * (improvement)
+            reward += 100.0 * (improvement)
         
-
-
         self.last_fp_dist = dist
         self.last_index = self.index
 
@@ -554,9 +552,9 @@ class TRexEnv:
 
             contact_detected = True
 
-        if dist < 0.15 and not contact_detected:
+        if dist < 0.05 and not contact_detected:
             
-            reward += 5.0 * (0.15 - dist) / 0.15
+            reward += 10 * (0.15 - dist) / 0.15
 
         return float(reward)
 
@@ -663,11 +661,12 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
+
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta) * 5
+        head_forward_reward += -abs(horizontal_delta)
 
         skull_z = skull_pos[2]
         last_skull_z = getattr(self, "last_skull_z", skull_z)
@@ -675,7 +674,7 @@ class TRexEnv:
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)
 
-        contact_reward = self._compute_contact_reward_with_more_toes() * 7
+        contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
 
