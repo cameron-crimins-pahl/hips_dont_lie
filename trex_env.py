@@ -282,9 +282,7 @@ class TRexEnv:
                  0.20 * r_head  +
                  0.20 * r_speed +
                  0.15 * r_height)
-        
-
-  
+    
         gate = 1.0
 
         if skull[2] < neck2[2]:
@@ -339,7 +337,8 @@ class TRexEnv:
             reward += forward_delta
 
         self.skull_score = reward     
-        self.bonus += reward            
+        self.bonus += reward
+         
         return float(reward)
 
   
@@ -554,7 +553,7 @@ class TRexEnv:
                 self.foot = "Left"
 
             contact_detected = True
-            
+
         if dist < 0.15 and not contact_detected:
             
             reward += 5.0 * (0.15 - dist) / 0.15
@@ -653,7 +652,7 @@ class TRexEnv:
 
         total_env_steps = self.get_latest_timestep()
 
-        smoothness_weight = 2.5
+        smoothness_weight = 3
 
         xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
 
@@ -662,7 +661,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 100 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -675,9 +674,6 @@ class TRexEnv:
         vertical_delta = skull_z - last_skull_z
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)
-
-        if total_env_steps > 10000000:
-            smoothness_weight = 3
 
         contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
@@ -705,12 +701,9 @@ class TRexEnv:
         else:
             total_reward += 25.0 * forward_delta
 
-        if 1.5 > v > .15:
-            total_reward += 75
-        elif 1.5 < v < 3:
-            total_reward += 150
-        else:
-            total_reward += -100
+        v_target = self.target_speed   # 2.0
+        v_sigma  = 1.0
+        total_reward += 150.0 * np.exp(-((v - v_target) ** 2) / (2 * v_sigma ** 2))
 
         if skull_pos[0] < torso_pos[0]:
             total_reward += -15
