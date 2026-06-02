@@ -494,7 +494,9 @@ class TRexEnv:
 
         if hasattr(self, "last_fp_dist") and self.last_fp_dist is not None and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
-            reward += 10.0 * max(0.0, improvement)
+            reward += 10.0 * (improvement)
+        
+
 
         self.last_fp_dist = dist
         self.last_index = self.index
@@ -552,6 +554,10 @@ class TRexEnv:
                 self.foot = "Left"
 
             contact_detected = True
+            
+        if dist < 0.15 and not contact_detected:
+            
+            reward += 5.0 * (0.15 - dist) / 0.15
 
         return float(reward)
 
