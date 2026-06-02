@@ -729,6 +729,8 @@ class TRexEnv:
         if head_below_neck:
             total_reward = -50.0
 
+        total_reward += self.chain_score
+
         self.bonus += total_reward
         return total_reward
 
