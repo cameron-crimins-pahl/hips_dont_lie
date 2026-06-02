@@ -536,8 +536,8 @@ class TRexEnv:
             self.feet_contact = target_pos
             self.footprint_score = target_side
 
-            xy_err = float(np.linalg.norm(swing_pos[:2] - target_pos[:2]))
-            completion_bonus = 250.0 * np.exp(-5.0 * xy_err)
+            # xy_err = float(np.linalg.norm(swing_pos[:2] - target_pos[:2]))
+            completion_bonus = 250.0
             multi_toe_bonus = 15 * (contact_count - 1)
             reward += completion_bonus + multi_toe_bonus
             self.chain_score += completion_bonus + multi_toe_bonus
