@@ -537,7 +537,7 @@ class TRexEnv:
             self.footprint_score = target_side
 
             # xy_err = float(np.linalg.norm(swing_pos[:2] - target_pos[:2]))
-            completion_bonus = 100
+            completion_bonus = 100.0
             multi_toe_bonus = 5 * (contact_count - 1)
             reward += completion_bonus + multi_toe_bonus
             self.chain_score += completion_bonus + multi_toe_bonus
@@ -551,10 +551,6 @@ class TRexEnv:
                 self.foot = "Left"
 
             contact_detected = True
-
-        if dist < 0.05 and not contact_detected:
-            
-            reward += 10 * (0.15 - dist) / 0.15
 
         return float(reward)
 
@@ -698,14 +694,14 @@ class TRexEnv:
         if forward_delta > 0:
             total_reward += 175.0 * forward_delta
         else:
-            total_reward += 50.0 * forward_delta
+            total_reward += 100.0 * forward_delta
 
         v_target = self.target_speed   # 2.0
         v_sigma  = 1.0
         total_reward += 150.0 * np.exp(-((v - v_target) ** 2) / (2 * v_sigma ** 2))
 
         if skull_pos[0] < torso_pos[0]:
-            total_reward += -50
+            total_reward += -15
 
         head_below_neck = skull_pos[2] < neck2_pos[2]
 
@@ -717,9 +713,9 @@ class TRexEnv:
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
             if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
-                total_reward -= 50
+                total_reward -= 5.0
             if ("HIPS" in (g1, g2)) and any(x in g1 + g2 for x in ["tibia", "femur"]):
-                total_reward -= 50
+                total_reward -= 100
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 100
 
