@@ -493,7 +493,7 @@ class TRexEnv:
 
         if hasattr(self, "last_fp_dist") and self.last_fp_dist is not None and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
-            reward += 150.0 * (improvement)
+            reward += 100.0 * (improvement)
         
         self.last_fp_dist = dist
         self.last_index = self.index
@@ -659,7 +659,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 100 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 150 * max(head_align, 0.0) - 5 * head_tilt_up
 
 
         skull_y = skull_pos[1]
