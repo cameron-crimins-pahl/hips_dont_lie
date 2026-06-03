@@ -556,7 +556,7 @@ class TRexEnv:
 
         else:
             
-            self.step_change_time += 1
+            self.step_change_time +=1
 
             if self.step_change_time > 15:
 
@@ -706,7 +706,7 @@ class TRexEnv:
         if forward_delta > 0.1:
             total_reward += 175.0 * forward_delta
         else:
-            total_reward += 100.0 * forward_delta
+            total_reward += 100.0 * (forward_delta-.1)
 
         v_target = self.target_speed   # 2.0
         v_sigma  = 1.0
