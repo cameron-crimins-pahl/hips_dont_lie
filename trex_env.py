@@ -537,7 +537,7 @@ class TRexEnv:
             self.footprint_score = target_side
 
             # xy_err = float(np.linalg.norm(swing_pos[:2] - target_pos[:2]))
-            completion_bonus = 250.0
+            completion_bonus = 250.0 *(self.index+1)
             multi_toe_bonus = 15 * (contact_count - 1)
             reward += completion_bonus + multi_toe_bonus
             self.chain_score += completion_bonus + multi_toe_bonus
@@ -723,7 +723,7 @@ class TRexEnv:
             if ("HIPS" in (g1, g2)) and any(x in g1 + g2 for x in ["tibia", "femur"]):
                 total_reward -= 10
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
-                total_reward -= 100
+                total_reward -= 200
 
         # HARD anatomical gate: skull below neck line forfeits the whole step.
         if head_below_neck:
