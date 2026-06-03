@@ -22,6 +22,7 @@ class TRexEnv:
         self.footprint_score = 0
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
         self.low_velocity_steps = 0
+        self.step_change_time =0
 
 
         self.step_duration     = 0.8    
@@ -164,6 +165,7 @@ class TRexEnv:
         self.low_velocity_steps = 0
         self.last_fp_dist = None
         self.last_index = 0
+        self.step_change_time=0
 
         self._foot_print_steps = {}
 
@@ -551,6 +553,16 @@ class TRexEnv:
                 self.foot = "Left"
 
             contact_detected = True
+
+        else:
+            
+            self.step_change_time += 1
+
+            if self.step_change_time > 15:
+
+                reward+= -800
+                
+                
 
         return float(reward)
 
