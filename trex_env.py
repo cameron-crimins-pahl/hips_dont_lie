@@ -691,7 +691,7 @@ class TRexEnv:
         forward_delta = hip_x - last_hip_x
         self.last_hip_x = hip_x
 
-        if forward_delta > 0:
+        if forward_delta > 0.1:
             total_reward += 175.0 * forward_delta
         else:
             total_reward += 100.0 * forward_delta
