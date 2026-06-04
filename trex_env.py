@@ -161,9 +161,10 @@ class TRexEnv:
         self.last_skull_z = 0.0
         self.foot = "Left"
         self.steppe = "footprint1"
+        self.skull_score =0
 
         self.low_velocity_steps = 0
-        self.last_fp_dist = None
+        self.last_fp_dist = 0
         self.last_index = 0
         self.step_change_time=0
 
@@ -337,8 +338,7 @@ class TRexEnv:
         else:
 
             reward += forward_delta
-
-        self.skull_score = reward     
+ 
         self.bonus += reward
          
         return float(reward)
@@ -495,7 +495,7 @@ class TRexEnv:
 
         if hasattr(self, "last_fp_dist") and self.last_fp_dist is not None and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
-            reward += 100.0 * (improvement)
+            reward += 10.0 * (improvement)
         
         self.last_fp_dist = dist
         self.last_index = self.index
@@ -686,15 +686,15 @@ class TRexEnv:
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)
 
-        contact_reward = self._compute_contact_reward_with_more_toes() * 5
+        contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
-        # balance_reward = self._compute_dynamic_locomotion_reward() * 4
+        balance_reward = self._compute_dynamic_locomotion_reward() * 4
 
-        # balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
+        balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
         # self.skull_score = 
 
-        total_reward = contact_reward + head_forward_reward
+        total_reward = contact_reward + head_forward_reward + balance_reward
 
         if hip_pos[2] > 2.25:
             total_reward += 5
@@ -707,13 +707,15 @@ class TRexEnv:
         forward_delta = hip_x - last_hip_x
         self.last_hip_x = hip_x
 
-        if forward_delta > 0.1:
+        self.skull_score = forward_delta
+
+        if forward_delta > 0:
 
             total_reward += 175.0 * forward_delta
 
         else:
 
-            total_reward += 100.0 * (forward_delta-.1)
+            total_reward += 200.0 * (forward_delta)
 
         v_target = self.target_speed   # 2.0
         v_sigma  = 1.0

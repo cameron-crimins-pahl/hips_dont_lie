@@ -189,7 +189,7 @@ def add_height_overlay(frame, env):
     draw_row("HIP VEL", f"{env.data.qvel[0]:.2f}", 10)
     balance_color = (0, 255, 0) if com_offset_x > 0.3 else (0, 0, 255)
     draw_row("STABILITY", f"{com_offset_x:.2f}m ahead of feet", 12, balance_color)
-    draw_row("DYNAMIC STABILITY SCORE", f"{env.skull_score:.2f}", 14)
+    draw_row("FORWARD DELTA", f"{env.skull_score:.2f}", 14)
     draw_row("CHAIN SCORE (feet)", f"{env.chain_score:.2f}", 15)
     draw_row("TOTAL SCORE", f"{env.bonus:.2f}", 16)
     draw_row("SKULL XYZ", f"[{skull_pos[0]:.2f}, {skull_pos[1]:.2f}, {skull_pos[2]:.2f}]", 18, (200, 200, 200))
