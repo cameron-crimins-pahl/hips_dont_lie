@@ -694,7 +694,7 @@ class TRexEnv:
 
         self.skull_score = balance_reward
 
-        total_reward = contact_reward + balance_reward + head_forward_reward
+        total_reward = contact_reward + head_forward_reward
 
         if hip_pos[2] > 2.25:
             total_reward += 5
