@@ -547,12 +547,17 @@ class TRexEnv:
             self.last_step_side = target_side
 
             self.index = min(self.index + 1, len(footprints) - 1)
+
             if self.foot == "Left":
+            
                 self.foot = "Right"
+            
             else:
+            
                 self.foot = "Left"
 
             contact_detected = True
+            self.step_change_time = 0
 
         else:
             
@@ -560,10 +565,9 @@ class TRexEnv:
 
             if self.step_change_time > 15:
 
-                reward+= -800
-                
-                
+                reward+= -2000
 
+                
         return float(reward)
 
     def _compute_dynamic_locomotion_reward(self):
@@ -682,9 +686,9 @@ class TRexEnv:
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)
 
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 5
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 4
+        # balance_reward = self._compute_dynamic_locomotion_reward() * 4
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
@@ -704,8 +708,11 @@ class TRexEnv:
         self.last_hip_x = hip_x
 
         if forward_delta > 0.1:
+
             total_reward += 175.0 * forward_delta
+
         else:
+
             total_reward += 100.0 * (forward_delta-.1)
 
         v_target = self.target_speed   # 2.0
