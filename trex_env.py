@@ -692,7 +692,7 @@ class TRexEnv:
 
         # balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
-        self.skull_score = balance_reward
+        # self.skull_score = 
 
         total_reward = contact_reward + head_forward_reward
 
