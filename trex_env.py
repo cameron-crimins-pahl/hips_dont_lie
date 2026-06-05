@@ -148,6 +148,7 @@ class TRexEnv:
         self.last_skull_z = 0.0
         self.foot = "Left"
         self.steppe = "footprint1"
+        self.low_velocity_steps=0
 
         return self._get_obs()
 
@@ -613,15 +614,17 @@ class TRexEnv:
 
             if v < 0.05:
 
-                # self.low_velocity_steps = self.low_velocity_steps + 1
+                self.low_velocity_steps = self.low_velocity_steps + 1
+                
+                if self.low_velocity_steps > 5:
 
-                # if self.low_velocity_steps > 3:
-
-                return True
+                    return True
 
             else:
 
                 self.low_velocity_steps = 0
+
+        if self.current_step > 20:
 
             for i in range(self.data.ncon):
                 contact = self.data.contact[i]
