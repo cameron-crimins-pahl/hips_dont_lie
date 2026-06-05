@@ -589,14 +589,18 @@ class TRexEnv:
 
         self.bonus += total_reward
         # BAD TOUCHING
-        # for i in range(self.data.ncon):
-        #     c = self.data.contact[i]
-        #     g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
-        #     g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-        #     if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-        #         total_reward -= 5.0
-            # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-            #     total_reward -= 2.5
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
+            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward -= 5.0
+
+            if ("ARMS" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward -= 50
+
+            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
+                total_reward -= 2.5
         return total_reward
 
     def _is_done(self):
@@ -616,15 +620,13 @@ class TRexEnv:
 
                 self.low_velocity_steps = self.low_velocity_steps + 1
                 
-                if self.low_velocity_steps > 5:
+                if self.low_velocity_steps > 8:
 
                     return True
 
             else:
 
                 self.low_velocity_steps = 0
-
-        if self.current_step > 20:
 
             for i in range(self.data.ncon):
                 contact = self.data.contact[i]
