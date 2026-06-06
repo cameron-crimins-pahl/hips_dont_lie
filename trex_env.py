@@ -541,8 +541,8 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        if hip_pos[2]<2:
-            total_reward += -10.0 * (0.3 - hip_pos[2])**2
+        # if hip_pos[2]<2:
+        #     total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
         if skull_pos[2]<neck2_pos[2]:
             total_reward += -40
@@ -569,11 +569,11 @@ class TRexEnv:
 
         self.skull_score = forward_delta
 
-        if 1.5 > v > .15:
+        if 1 > v > 0:
 
             total_reward +=75
 
-        elif 1.5 < v < 3:
+        elif 1 < v < 3:
 
             total_reward += 150
 
@@ -584,7 +584,7 @@ class TRexEnv:
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
 
-        if skull_pos[0]>.1:
+        if abs(torso_pos[1])>.1:
             total_reward +=-50
 
         self.bonus += total_reward
