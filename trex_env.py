@@ -593,14 +593,14 @@ class TRexEnv:
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 5.0
+            # if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+            #     total_reward -= 5.0
 
             if ("ARMS" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 50
+                total_reward -= 100
 
-            if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
-                total_reward -= 2.5
+            # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur"]):
+            #     total_reward -= 2.5
         return total_reward
 
     def _is_done(self):
