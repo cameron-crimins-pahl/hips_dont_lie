@@ -501,7 +501,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 75 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
         total_env_steps  = self.get_latest_timestep()
 
@@ -511,7 +511,7 @@ class TRexEnv:
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*5
+        head_forward_reward += -abs(horizontal_delta)
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
