@@ -501,7 +501,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 75 * max(head_align, 0.0) - 5 * head_tilt_up
 
         total_env_steps  = self.get_latest_timestep()
 
@@ -578,11 +578,14 @@ class TRexEnv:
             total_reward += 150
 
         else:
-            total_reward += -10
+            total_reward += -55
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
+
+        if torso_pos[2] < hip_pos[2]:
+            total_reward += -100
 
         if abs(torso_pos[1])>.1:
             total_reward +=-50
