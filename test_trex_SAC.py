@@ -4,7 +4,7 @@ from stable_baselines3 import TD3, SAC
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.vec_env import VecVideoRecorder
 from stable_baselines3.common.callbacks import BaseCallback
-from stable_baselines3.common.callbacks import EvalCallback, StopTrainingOnNoModelImprovement
+from stable_baselines3.common.callbacks import EvalCallback, StopTrainingOnNoModelImprovement, CheckpointCallback
 from stable_baselines3.common.noise import NormalActionNoise
 import os
 from typing import Any, Dict
@@ -183,10 +183,12 @@ def add_height_overlay(frame, env):
     draw_row("HEAD DIR", f"{yaw_deg:.1f}° ({compass_heading})", 3)
     draw_row("TARGET", env.steppe, 4)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 5)
+
     draw_row("CoM HEIGHT", f"{com_pos[2]:.2f}m", 7)
     draw_row("HIP HEIGHT", f"{hip_height:.2f}m", 8)
     draw_row("HIP Y-OFF", f"{hip_y_pos:.2f}m", 9)
     draw_row("HIP VEL", f"{env.data.qvel[0]:.2f}", 10)
+    draw_row("LOW VEL TIMESTEPS", f"{env.low_velocity_steps:.2f}", 11)
     balance_color = (0, 255, 0) if com_offset_x > 0.3 else (0, 0, 255)
     draw_row("STABILITY", f"{com_offset_x:.2f}m ahead of feet", 12, balance_color)
     draw_row("FORWARD DELTA", f"{env.skull_score:.2f}", 14)
@@ -397,6 +399,12 @@ def train_trex():
         record_freq=50000,
         verbose=1
     )
+    checkpoint_callback = CheckpointCallback(
+        save_freq=max(1_000_000 // 4, 1),
+        save_path="./saved_models/",
+        name_prefix="trex_sac",
+        save_replay_buffer=True,      
+    )
 
     print("Starting T-Rex SAC training...")
     print(f"XML: {XML_PATH}")
@@ -411,7 +419,7 @@ def train_trex():
     try:
         model.learn(
             total_timesteps=40000000,
-            callback=[video_callback, eval_callback],
+            callback=[video_callback, eval_callback, checkpoint_callback],
             reset_num_timesteps=True,
             progress_bar=True
         )
