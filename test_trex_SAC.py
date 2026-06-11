@@ -373,7 +373,8 @@ def train_trex():
         action_noise=None,
         verbose=1,
         tensorboard_log=TENSORBOARD_LOG_DIR,
-        ent_coef='auto'
+        ent_coef='auto',
+        seed=int(os.environ.get("SEED", 0))
     )
 
 
@@ -403,7 +404,7 @@ def train_trex():
         save_freq=max(1_000_000 // 4, 1),
         save_path="./saved_models/",
         name_prefix="trex_sac",
-        save_replay_buffer=True,      
+        save_replay_buffer=False,      
     )
 
     print("Starting T-Rex SAC training...")
@@ -421,7 +422,8 @@ def train_trex():
             total_timesteps=40000000,
             callback=[video_callback, eval_callback, checkpoint_callback],
             reset_num_timesteps=True,
-            progress_bar=True
+            progress_bar=True,
+            tb_log_name=f"seed_{os.environ.get('SEED', 0)}"
         )
         model.save(final_model_path)
         print(f"Training completed! Model saved to {final_model_path}")
