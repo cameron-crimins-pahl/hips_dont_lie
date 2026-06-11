@@ -585,10 +585,10 @@ class TRexEnv:
             total_reward += -40
 
         if torso_pos[2] < hip_pos[2]:
-            total_reward += -20
+            total_reward += -25
 
         if abs(torso_pos[1])>.1:
-            total_reward +=-50
+            total_reward += -100
 
         if self.current_step > 70:
             total_reward += self.current_step
