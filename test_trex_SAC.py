@@ -374,7 +374,7 @@ def train_trex():
         action_noise=None,
         verbose=1,
         tensorboard_log=TENSORBOARD_LOG_DIR,
-        ent_coef=target_entropy,
+        ent_coef="auto",
         seed=int(os.environ.get("SEED", 0))
     )
 
