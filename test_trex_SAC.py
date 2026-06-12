@@ -359,6 +359,7 @@ def train_trex():
     env = make_vec_env(make_env, n_envs=4)
 
     n_actions = env.action_space.shape[0]
+    target_entropy=-0.5 * env.action_size
 
     model = SAC(
         "MlpPolicy",
@@ -373,7 +374,7 @@ def train_trex():
         action_noise=None,
         verbose=1,
         tensorboard_log=TENSORBOARD_LOG_DIR,
-        ent_coef='auto',
+        ent_coef=target_entropy,
         seed=int(os.environ.get("SEED", 0))
     )
 
