@@ -359,7 +359,7 @@ def train_trex():
     env = make_vec_env(make_env, n_envs=4)
 
     n_actions = env.action_space.shape[0]
-    target_entropy=-0.5 * env.model.nu
+    target_entropy=-0.5 * n_actions
 
     model = SAC(
         "MlpPolicy",
