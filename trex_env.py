@@ -401,7 +401,7 @@ class TRexEnv:
             self.feet_contact = target_pos
             self.footprint_score = target_side
 
-            completion_bonus = 200 * (self.index + 1)
+            completion_bonus = 500 * (self.index + 1)
             multi_toe_bonus = 15 * (contact_count - 1)
             reward += completion_bonus + multi_toe_bonus
             self.chain_score += completion_bonus + multi_toe_bonus
@@ -578,7 +578,7 @@ class TRexEnv:
             total_reward += 150
 
         else:
-            total_reward += -10
+            total_reward += -100
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
@@ -588,7 +588,7 @@ class TRexEnv:
             total_reward += -20
 
         if abs(torso_pos[1])>.1:
-            total_reward += -30
+            total_reward += -100
 
         if self.current_step > 70:
             total_reward += self.current_step
@@ -602,7 +602,7 @@ class TRexEnv:
             #     total_reward -= 5.0
 
             if ("ARMS" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 200
+                total_reward -= 100
 
             # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur","floor"]):
             #     total_reward -= 50
