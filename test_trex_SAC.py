@@ -355,6 +355,9 @@ def train_trex():
     
     def make_env():
         return TRexGymWrapper(XML_PATH, curriculum_level=1)
+    
+    def lr_schedule(progress_remaining):   # goes 1.0 -> 0.0 over training
+        return 3e-4 + (1e-3 - 3e-4) * progress_remaining
 
     env = make_vec_env(make_env, n_envs=4)
 
@@ -366,7 +369,7 @@ def train_trex():
         env,
         learning_rate=1e-3,
         learning_starts=5000,
-        buffer_size=8000000,
+        buffer_size=4000000,
         batch_size=256,
         tau=0.005,
         train_freq=(1, "step"),
