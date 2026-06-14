@@ -614,15 +614,27 @@ class TRexEnv:
 
         hip_height = self.data.geom_xpos[self.model.geom("HIPS").id][2]
 
-        bad_toes = ["skull", "ARMS", "HIPS","tail6"]
+        bad_toes = ["skull", "ARMS", "HIPS"]
 
         good_toes = ["metatarsalL_w","toe_3_1_L_w","toe_3_1_L_z","toe_2_1_L_z","toe_2_1_L_w",
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
         if self.current_step > 70:
-            v = self.data.qvel[0]
 
+            
+            for i in range(self.data.ncon):
+                contact = self.data.contact[i]
+                geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
+                geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
+                
+                if geom1_name in ["tail6"] and geom2_name == "floor":
+                    return True
+                
+                if geom2_name in ["tail6"] and geom1_name == "floor":
+                    return True
+            v = self.data.qvel[0]
+            
             if v < 0.05:
 
                 self.low_velocity_steps = self.low_velocity_steps + 1
@@ -636,9 +648,11 @@ class TRexEnv:
                 self.low_velocity_steps = 0
 
         for i in range(self.data.ncon):
+
             contact = self.data.contact[i]
             geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
             geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
+
             if geom1_name in bad_toes and geom2_name == "floor":
                 return True
             if geom2_name in bad_toes and geom1_name == "floor":
