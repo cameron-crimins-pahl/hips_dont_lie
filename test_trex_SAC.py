@@ -364,12 +364,16 @@ def train_trex():
     n_actions = env.action_space.shape[0]
     target_entropy=-0.5 * n_actions
 
+    def lr_schedule(progress_remaining):
+        # progress_remaining: 1.0 at start → 0.0 at end of training
+        return 3e-4 + (1e-3 - 3e-4) * progress_remaining
+
     model = SAC(
         "MlpPolicy",
         env,
-        learning_rate=1e-3,
+        learning_rate=lr_schedule,
         learning_starts=5000,
-        buffer_size=4000000,
+        buffer_size=3000000,
         batch_size=256,
         tau=0.005,
         train_freq=(1, "step"),
