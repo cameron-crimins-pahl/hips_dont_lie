@@ -620,7 +620,7 @@ class TRexEnv:
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
-        if self.current_step > 25:
+        if self.current_step > 70:
             v = self.data.qvel[0]
 
             if v < 0.05:
@@ -635,18 +635,18 @@ class TRexEnv:
 
                 self.low_velocity_steps = 0
 
-            for i in range(self.data.ncon):
-                contact = self.data.contact[i]
-                geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
-                geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
-                if geom1_name in bad_toes and geom2_name == "floor":
-                    return True
-                if geom2_name in bad_toes and geom1_name == "floor":
-                    return True
-                if geom1_name in bad_toes and "footprint" in geom2_name:
-                    return True
-                if geom2_name in bad_toes and "footprint" in geom1_name:
-                    return True
+        for i in range(self.data.ncon):
+            contact = self.data.contact[i]
+            geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
+            geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
+            if geom1_name in bad_toes and geom2_name == "floor":
+                return True
+            if geom2_name in bad_toes and geom1_name == "floor":
+                return True
+            if geom1_name in bad_toes and "footprint" in geom2_name:
+                return True
+            if geom2_name in bad_toes and "footprint" in geom1_name:
+                return True
 
         if hip_height < 1:
             return True
