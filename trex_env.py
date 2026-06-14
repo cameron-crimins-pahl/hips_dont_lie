@@ -620,7 +620,7 @@ class TRexEnv:
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
-        if self.current_step > 10:
+        if self.current_step > 25:
             v = self.data.qvel[0]
 
             if v < 0.05:
