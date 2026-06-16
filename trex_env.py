@@ -147,7 +147,7 @@ class TRexEnv:
             mujoco.mj_forward(self.model, self.data)
             self.index = snap["index"]
             self.foot = snap["foot"]
-            self.steppe = f"footprint{snap["index"]+1}"
+            self.steppe = f"footprint{snap['index']+1}"
             hip = self.data.geom_xpos[self.model.geom("HIPS").id]
             skull = self.data.geom_xpos[self.model.geom("skull").id]
             self.last_hip_x = hip[0]
