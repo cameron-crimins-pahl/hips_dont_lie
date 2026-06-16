@@ -25,6 +25,14 @@ class TRexEnv:
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
 
+        # RSI stuff
+        self.eval_mode = False        # True ONLY for video/eval episodes -> never injects
+        self.rsi_prob = 0.5           # fraction of TRAINING episodes that start mid-trackway
+        self.rsi_min_index = 3        # capture/inject states from the 4th footprint onward
+        self.snapshot_pool = []
+        self.snapshot_pool_max = 3000
+        self._prev_index = 0
+
         self._get_obs()
         self.observation_size = self.observation.shape[0]
         self.action_size = self.model.nu
@@ -112,24 +120,6 @@ class TRexEnv:
         ])
         
         return np.nan_to_num(self.observation, 0.0)
-    
-    def get_latest_timestep(self):
-
-        run_dirs = glob.glob(os.path.expanduser("~/scratch/trex-sac-*/training_videos/"))
-
-        if not run_dirs:
-            return 0
-        
-        latest_dir = max(run_dirs, key=os.path.getmtime)
-        files = glob.glob(os.path.join(latest_dir, "*.mp4"))
-
-        if not files:
-            return 0
-        
-        latest_file = max(files, key=os.path.getmtime)
-        match = re.search(r'(\d+)', os.path.basename(latest_file))
-
-        return int(match.group(1)) if match else 0
 
     def reset(self):
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
@@ -148,9 +138,37 @@ class TRexEnv:
         self.last_skull_z = 0.0
         self.foot = "Left"
         self.steppe = "footprint1"
-        self.low_velocity_steps=0
+        self.low_velocity_steps = 0
+
+        if (not self.eva_mode) and self.snapshot_pool and random.random() < self.rsi_prob:
+            snap = random.choice(self.snapshot_pool)
+            self.data.qpos[:] = snap["qpos"]
+            self.data.qvel[:] = snap["qvel"]
+            mujoco.mj_forward(self.model, self.data)
+            self.index = snap["index"]
+            self.foot = snap["foot"]
+            self.steppe = f"footprint{snap["index"]+1}"
+            hip = self.data.geom_xpos[self.model.geom("HIPS").id]
+            skull = self.data.geom_xpos[self.model.geom("skull").id]
+            self.last_hip_x = hip[0]
+            self.last_skull_y = skull[1]
+            self.last_skull_z = skull[2]
+            if hasattr(self, "last_action"):
+                del self.last_action
+
+        self._prev_index = self.index
 
         return self._get_obs()
+
+    def _capture_snapshot(self):
+        self.snapshot_pool.append({
+            "qpos": self.data.qpos.copy(),
+            "qvel": self.data.qvel.copy(),
+            "index": int(self.index),
+            "foot": self.foot
+        })
+        if len(self.snapshot_pool) > self.snapshot_pool_max:
+            self.snapshot_pool.pop(random.randrange(len(self.snapshot_pool)))
 
     def _is_unstable(self):
         if np.any(np.isnan(self.data.qpos)) or np.any(np.isnan(self.data.qvel)):
@@ -183,6 +201,11 @@ class TRexEnv:
         obs = self._get_obs()
         reward = self._compute_reward(action)
         self.current_step += 1
+
+        if (not self.eval_mode) and self.index > self._prev_index and self.index >= self.rsi_min_index:
+            self._capture_snapshot()
+
+        self_prev_index = self.index
         return obs, reward, self._is_done(), {}
     
     def render(self):
@@ -502,8 +525,6 @@ class TRexEnv:
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
-
-        total_env_steps  = self.get_latest_timestep()
 
         smoothness_weight  = 2.5
 
