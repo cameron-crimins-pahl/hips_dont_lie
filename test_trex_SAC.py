@@ -368,31 +368,31 @@ def train_trex():
         # progress_remaining: 1.0 at start → 0.0 at end of training
         return 3e-4 + (1e-3 - 3e-4) * progress_remaining
 
-    model = SAC(
-        "MlpPolicy",
-        env,
-        learning_rate=lr_schedule,
-        learning_starts=5000,
-        buffer_size=3000000,
-        batch_size=256,
-        tau=0.005,
-        train_freq=(1, "step"),
-        gradient_steps=2,
-        action_noise=None,
-        verbose=1,
-        tensorboard_log=TENSORBOARD_LOG_DIR,
-        ent_coef="auto",
-        seed=int(os.environ.get("SEED", 0))
-    )
-
-
-    # To resume from a checkpoint, comment the block above and uncomment this:
-    # model = SAC.load(
-    #     os.path.join(SAVED_MODELS_DIR, "trex_sac_final.zip"),
-    #     env=env,
+    # model = SAC(
+    #     "MlpPolicy",
+    #     env,
+    #     learning_rate=lr_schedule,
+    #     learning_starts=5000,
+    #     buffer_size=8000000,
+    #     batch_size=256,
+    #     tau=0.005,
+    #     train_freq=(1, "step"),
+    #     gradient_steps=2,
+    #     action_noise=None,
+    #     verbose=1,
     #     tensorboard_log=TENSORBOARD_LOG_DIR,
-    #     print_system_info=True
+    #     ent_coef="auto",
+    #     seed=int(os.environ.get("SEED", 0))
     # )
+
+
+    # TSTART FROM CHECKPOINT
+    model = SAC.load(
+        os.path.join("/home/cpahl_pdx/trex-project/saved_models/trex_sac_10000000_steps.zip"),
+        env=env,
+        tensorboard_log=TENSORBOARD_LOG_DIR,
+        print_system_info=True
+    )
 
     eval_callback = EvalCallback(
         env,
@@ -427,9 +427,9 @@ def train_trex():
 
     try:
         model.learn(
-            total_timesteps=40000000,
+            total_timesteps=5000000,
             callback=[video_callback, eval_callback, checkpoint_callback],
-            reset_num_timesteps=True,
+            reset_num_timesteps=False,
             progress_bar=True,
             tb_log_name=f"seed_{os.environ.get('SEED', 0)}"
         )

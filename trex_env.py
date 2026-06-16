@@ -24,6 +24,8 @@ class TRexEnv:
         self.footprint_score = 0
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
+        self.last_plant_step = 0
+        self.prev_interval = None
         
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -149,6 +151,9 @@ class TRexEnv:
         self.foot = "Left"
         self.steppe = "footprint1"
         self.low_velocity_steps=0
+
+        self.last_plant_step = 0
+        self.prev_interval = 0
 
         return self._get_obs()
 
@@ -409,6 +414,16 @@ class TRexEnv:
             self.last_step_side = target_side
             self.index = min(self.index + 1, len(footprints) - 1)
 
+            interval = self.current_step - self.last_plant_step
+            self.last_plant_step = self.current_step
+
+            if self.prev_interval is not None:
+                
+                cadence_asymmetry = abs(interval - self.prev_interval)
+                reward -= 5.0 * cadence_asymmetry
+
+            self.prev_interval = interval
+
             if target_side=="Left":
                 self.foot ="Right"
             else:
@@ -520,11 +535,6 @@ class TRexEnv:
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)
 
-            # SKULL Y is LEFT and RIGHT
-        if total_env_steps> 10000000:
-
-            smoothness_weight=3
-
         # if total_env_steps > 3000000:
             
         contact_reward = self._compute_contact_reward_with_more_toes() * 8
@@ -633,8 +643,9 @@ class TRexEnv:
                 
                 if geom2_name in ["tail6"] and geom1_name == "floor":
                     return True
+                
             v = self.data.qvel[0]
-            
+
             if v < 0.05:
 
                 self.low_velocity_steps = self.low_velocity_steps + 1
