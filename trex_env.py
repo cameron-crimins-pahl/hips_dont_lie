@@ -140,7 +140,7 @@ class TRexEnv:
         self.steppe = "footprint1"
         self.low_velocity_steps = 0
 
-        if (not self.eva_mode) and self.snapshot_pool and random.random() < self.rsi_prob:
+        if (not self.eval_mode) and self.snapshot_pool and random.random() < self.rsi_prob:
             snap = random.choice(self.snapshot_pool)
             self.data.qpos[:] = snap["qpos"]
             self.data.qvel[:] = snap["qvel"]
