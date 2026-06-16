@@ -24,9 +24,7 @@ class TRexEnv:
         self.footprint_score = 0
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
-        self.last_plant_step = 0
-        self.prev_interval = None
-        
+
         self._get_obs()
         self.observation_size = self.observation.shape[0]
         self.action_size = self.model.nu
@@ -151,9 +149,6 @@ class TRexEnv:
         self.foot = "Left"
         self.steppe = "footprint1"
         self.low_velocity_steps=0
-
-        self.last_plant_step = 0
-        self.prev_interval = 0
 
         return self._get_obs()
 
@@ -413,16 +408,6 @@ class TRexEnv:
             self.last_foot_positions[target_side] = np.copy(swing_pos)
             self.last_step_side = target_side
             self.index = min(self.index + 1, len(footprints) - 1)
-
-            interval = self.current_step - self.last_plant_step
-            self.last_plant_step = self.current_step
-
-            if self.prev_interval is not None:
-                
-                cadence_asymmetry = abs(interval - self.prev_interval)
-                reward -= 5.0 * cadence_asymmetry
-
-            self.prev_interval = interval
 
             if target_side=="Left":
                 self.foot ="Right"

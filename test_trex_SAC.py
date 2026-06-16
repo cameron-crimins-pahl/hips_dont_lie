@@ -388,7 +388,7 @@ def train_trex():
 
     # TSTART FROM CHECKPOINT
     model = SAC.load(
-        os.path.join("/home/cpahl_pdx/trex-project/saved_models/trex_sac_10000000_steps.zip"),
+        os.path.join("home/cpahl_pdx/trex-project/best_models/sac-93238-eeaebc0-10M.zip"),
         env=env,
         tensorboard_log=TENSORBOARD_LOG_DIR,
         print_system_info=True
