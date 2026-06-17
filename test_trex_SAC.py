@@ -59,7 +59,7 @@ def add_height_overlay(frame, env):
         cv2.putText(frame, f"{label}: {value}", (margin_x, y), font, f_scale, color, f_thick)
 
     draw_row("EPISODE STEP", env.current_step, 0)
-    draw_row("TOTAL STEPS", env.get_latest_timestep(), 1)
+
     draw_row("CAMERA", CAMERA, 2)
     draw_row("HEAD DIR", f"{yaw_deg:.1f} ({compass_heading})", 3)
     draw_row("TARGET", env.steppe, 4)
@@ -228,9 +228,7 @@ def generate_multi_camera_videos(model_path, cameras=None, max_steps=500, output
     print(f"All videos saved to: {output_dir}/", flush=True)
 
 
-# ──────────────────────────────────────────────────────────────────────────────
-# Training
-# ──────────────────────────────────────────────────────────────────────────────
+# TRAIN MODEL 
 def lr_schedule(progress_remaining):
     # progress_remaining: 1.0 at start -> 0.0 at end of training
     return 3e-4 + (1e-3 - 3e-4) * progress_remaining
