@@ -1,20 +1,13 @@
-import gymnasium as gym
-import numpy as np
-from stable_baselines3 import TD3, SAC
-from stable_baselines3.common.env_util import make_vec_env
-from stable_baselines3.common.vec_env import VecVideoRecorder
-from stable_baselines3.common.callbacks import BaseCallback
-from stable_baselines3.common.callbacks import EvalCallback, StopTrainingOnNoModelImprovement, CheckpointCallback
-from stable_baselines3.common.noise import NormalActionNoise
 import os
-from typing import Any, Dict
-from trex_env import TRexEnv
+import numpy as np
+import gymnasium as gym
 import cv2
-import sys
 import mujoco
-import time
+from stable_baselines3 import SAC
+from stable_baselines3.common.env_util import make_vec_env
+from stable_baselines3.common.callbacks import BaseCallback, EvalCallback, CheckpointCallback
 
-# ── Import all paths from config ──────────────────────────────────────────────
+from trex_env import TRexEnv
 from config import (
     XML_PATH,
     SAVED_MODELS_DIR,
@@ -27,120 +20,10 @@ from config import (
 
 CAMERA = "fixed_track"
 
-rows_list = []
 
-
-def overlay_image(background, overlay, x, y):
-    """Overlay RGBA PNG on BGR background at (x,y)."""
-    h, w = overlay.shape[:2]
-    alpha = overlay[:, :, 3] / 255.0
-    for c in range(3):
-        background[y:y+h, x:x+w, c] = (
-            alpha * overlay[:, :, c] + (1 - alpha) * background[y:y+h, x:x+w, c]
-        )
-    return background
-
-
-def quick_test_cameras(model_path):
-    """Quick test to see what cameras are available in your model."""
-    model = TD3.load(model_path)
-    env = TRexGymWrapper(XML_PATH, render_mode='rgb_array')
-
-    print("Testing available cameras:")
-    test_cameras = ["diagonal", "target", "side", "front", "top", "diag_front", "track", "follow_close"]
-    available_cameras = []
-
-    for camera_name in test_cameras:
-        try:
-            env.renderer.update_scene(env.env.data, camera=camera_name)
-            frame = env.renderer.render()
-            if frame is not None:
-                available_cameras.append(camera_name)
-                print(f"{camera_name} - Available")
-            else:
-                print(f"{camera_name} - Not working")
-        except Exception:
-            print(f"{camera_name} - Not found")
-
-    env.close()
-    print(f"\nAvailable cameras: {available_cameras}")
-    return available_cameras
-
-
-def generate_multi_camera_videos(model_path, cameras=None, duration_steps=250, output_dir=None):
-    """Generate videos from multiple camera angles using a trained SAC model."""
-    if cameras is None:
-        cameras = ["diagonal", "target", "side", "front", "top", "fixed_track"]
-    if output_dir is None:
-        output_dir = TEST_VIDEOS_DIR
-
-    print(f"Loading model from: {model_path}")
-    model = SAC.load(model_path)
-
-    os.makedirs(output_dir, exist_ok=True)
-
-    for camera_name in cameras:
-        print(f"Recording from camera: {camera_name}")
-        try:
-            env = TRexGymWrapper(XML_PATH, render_mode='rgb_array')
-            video_path = os.path.join(output_dir, f"trex_{camera_name}_view.mp4")
-            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-            out = cv2.VideoWriter(video_path, fourcc, 30.0, (1920, 1080))
-
-            obs, _ = env.reset()
-            done = False
-            step_count = 0
-            total_reward = 0
-
-            while not done and step_count < 500:
-                action, _ = model.predict(obs, deterministic=True)
-                obs, reward, terminated, truncated, info = env.step(action)
-                total_reward += reward
-                done = terminated or truncated
-                step_count += 1
-
-                try:
-                    env.renderer.update_scene(env.env.data, camera=camera_name)
-                    frame = env.renderer.render()
-                    frame_with_overlay = add_height_overlay(frame, env.env)
-                    frame_bgr = cv2.cvtColor(frame_with_overlay, cv2.COLOR_RGB2BGR)
-                    out.write(frame_bgr)
-                except Exception as e:
-                    print(f"Warning: Camera '{camera_name}' not found, skipping frame. Error: {e}")
-                    break
-
-                if terminated or truncated:
-                    obs, _ = env.reset()
-
-                if step_count % 100 == 0:
-                    print(f"Progress: {step_count}/{duration_steps} steps, reward so far: {total_reward:.1f}")
-
-            out.release()
-            env.close()
-            print(f"Video saved: {video_path}")
-            print(f"Final reward: {total_reward:.2f}")
-
-        except Exception as e:
-            print(f"Failed to record from camera '{camera_name}': {e}")
-            if 'out' in locals():
-                out.release()
-            if 'env' in locals():
-                env.close()
-            continue
-
-    print(f"All videos saved to: {output_dir}/")
-
-
-def draw_foot_contacts(frame, feet, toe_assets, offset=(20, 20), scale=0.1):
-    feet_set = set(feet)
-    for toe, data in toe_assets.items():
-        pos = (int(data["pos"][0]*scale+offset[0]), int(data["pos"][1]*scale+offset[1]))
-        img = data["contact"] if toe in feet_set else data["idle"]
-        img = cv2.resize(img, (0, 0), fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-        frame = overlay_image(frame, img, pos[0], pos[1])
-    return frame
-
-
+# ──────────────────────────────────────────────────────────────────────────────
+# Overlay helpers
+# ──────────────────────────────────────────────────────────────────────────────
 def deg_to_compass(deg):
     dirs = ["E", "NE", "N", "NW", "W", "SW", "S", "SE"]
     idx = int((deg + 22.5) // 45) % 8
@@ -148,15 +31,13 @@ def deg_to_compass(deg):
 
 
 def add_height_overlay(frame, env):
-    hip_geom_id = env.model.geom("HIPS").id
-    skull_geom_id = env.model.geom("skull").id
-    hip_pos = env.data.geom_xpos[hip_geom_id]
+    hip_pos = env.data.geom_xpos[env.model.geom("HIPS").id]
+    skull_pos = env.data.geom_xpos[env.model.geom("skull").id]
     hip_height = hip_pos[2]
     hip_y_pos = -abs(hip_pos[1])
-    skull_pos = env.data.geom_xpos[skull_geom_id]
 
     foot_L = env.data.xpos[env.model.body("toe_3_1_L").id]
-    foot_R = env.data.xpos[env.model.body('toe_3_1_R').id]
+    foot_R = env.data.xpos[env.model.body("toe_3_1_R").id]
 
     yaw_rad = np.arctan2(env.head_forward_vector[1], env.head_forward_vector[0])
     yaw_deg = np.degrees(yaw_rad) % 360
@@ -174,16 +55,15 @@ def add_height_overlay(frame, env):
 
     def draw_row(label, value, row_idx, color=(255, 255, 255)):
         y = 50 + (row_idx * line_h)
-        cv2.putText(frame, f"{label}: {value}", (margin_x+1, y+1), font, f_scale, (0, 0, 0), f_thick+1)
+        cv2.putText(frame, f"{label}: {value}", (margin_x + 1, y + 1), font, f_scale, (0, 0, 0), f_thick + 1)
         cv2.putText(frame, f"{label}: {value}", (margin_x, y), font, f_scale, color, f_thick)
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("TOTAL STEPS", env.get_latest_timestep(), 1)
     draw_row("CAMERA", CAMERA, 2)
-    draw_row("HEAD DIR", f"{yaw_deg:.1f}° ({compass_heading})", 3)
+    draw_row("HEAD DIR", f"{yaw_deg:.1f} ({compass_heading})", 3)
     draw_row("TARGET", env.steppe, 4)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 5)
-
     draw_row("CoM HEIGHT", f"{com_pos[2]:.2f}m", 7)
     draw_row("HIP HEIGHT", f"{hip_height:.2f}m", 8)
     draw_row("HIP Y-OFF", f"{hip_y_pos:.2f}m", 9)
@@ -200,8 +80,11 @@ def add_height_overlay(frame, env):
     return frame
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Gym wrapper
+# ──────────────────────────────────────────────────────────────────────────────
 class TRexGymWrapper(gym.Env):
-    """Minimal wrapper to make TRexEnv compatible with gymnasium/stable-baselines3."""
+    """Minimal wrapper to make TRexEnv compatible with gymnasium / stable-baselines3."""
 
     def __init__(self, xml_path, render_mode=None, curriculum_level=1):
         super().__init__()
@@ -209,18 +92,14 @@ class TRexGymWrapper(gym.Env):
         self.env = TRexEnv(xml_path, render_mode)
 
         self.action_space = gym.spaces.Box(
-            low=-1.0, high=1.0,
-            shape=(self.env.action_size,),
-            dtype=np.float32
+            low=-1.0, high=1.0, shape=(self.env.action_size,), dtype=np.float32
         )
         self.observation_space = gym.spaces.Box(
-            low=-np.inf, high=np.inf,
-            shape=(self.env.observation_size,),
-            dtype=np.float32
+            low=-np.inf, high=np.inf, shape=(self.env.observation_size,), dtype=np.float32
         )
         self.render_mode = render_mode
 
-        if render_mode == 'rgb_array':
+        if render_mode == "rgb_array":
             self.renderer = mujoco.Renderer(self.env.model, height=1080, width=1920)
 
     def reset(self, seed=None, options=None):
@@ -234,24 +113,26 @@ class TRexGymWrapper(gym.Env):
         return obs.astype(np.float32), float(reward), bool(done), bool(done), info
 
     def render(self):
-        if self.render_mode == 'rgb_array':
-            self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_COM] = True 
+        if self.render_mode == "rgb_array":
+            self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_COM] = True
             self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_CONTACTPOINT] = True
             self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_ACTUATOR] = True
             self.renderer.update_scene(self.env.data, camera=CAMERA)
             frame = self.renderer.render()
-            frame_bgr = add_height_overlay(frame, self.env)
-            return frame_bgr
-        else:
-            return self.env.render()
+            return add_height_overlay(frame, self.env)
+        return self.env.render()
 
     def close(self):
         self.env.close()
-        if hasattr(self, 'renderer'):
+        if hasattr(self, "renderer"):
             self.renderer.close()
 
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Periodic training-video recorder (headless / opencv)
+# ──────────────────────────────────────────────────────────────────────────────
 class VideoRecordingCallback(BaseCallback):
-    """Callback to record videos periodically during training."""
+    """Records a progress video every `record_freq` steps during training."""
 
     def __init__(self, video_folder=None, record_freq=50000, verbose=0):
         super().__init__(verbose)
@@ -261,226 +142,167 @@ class VideoRecordingCallback(BaseCallback):
 
     def _on_step(self) -> bool:
         if self.num_timesteps % self.record_freq == 0:
-            print(f"Recording video at step {self.num_timesteps}")
+            print(f"Recording video at step {self.num_timesteps}", flush=True)
             try:
-                self.record_video_manual()
+                self.record_video(self.num_timesteps)
             except Exception as e:
-                print(f"Video recording failed: {e}")
+                print(f"Video recording failed: {e}", flush=True)
         return True
 
-    def record_video_gymnasium(self):
-        """Record using gymnasium's RecordVideo wrapper."""
-        try:
-            print("Creating video recording environment...")
-            env = TRexGymWrapper(XML_PATH, render_mode='rgb_array')
-            test_frame = env.render()
-            print(f"Render test: frame shape = {test_frame.shape if test_frame is not None else 'None'}")
+    def record_video(self, step_tag):
+        env = TRexGymWrapper(XML_PATH, render_mode="rgb_array")
+        env.env.eval_mode = True  # fresh start, no RSI injection/capture during recording
 
-            env = gym.wrappers.RecordVideo(
-                env,
-                video_folder=self.video_folder,
-                name_prefix=f"trex_step_{self.num_timesteps}",
-                episode_trigger=lambda x: True,
-                disable_logger=False
-            )
-
-            print("Starting video recording episode...")
-            obs, _ = env.reset()
-            done = False
-            step_count = 0
-            total_reward = 0
-
-            while not done and step_count < 500:
-                action, _ = self.model.predict(obs, deterministic=True)
-                obs, reward, terminated, truncated, info = env.step(action)
-                total_reward += reward
-                done = terminated or truncated
-                step_count += 1
-                if step_count % 100 == 0:
-                    print(f"Video recording: step {step_count}, reward so far: {total_reward:.1f}")
-
+        video_path = os.path.join(self.video_folder, f"trex_manual_step_{step_tag}.mp4")
+        out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (1920, 1080))
+        if not out.isOpened():
             env.close()
-            print(f"Video recording completed: {step_count} steps, total reward: {total_reward:.1f}")
+            raise RuntimeError(f"cv2.VideoWriter failed to open {video_path} (codec/backend issue)")
 
-            import glob
-            video_files = glob.glob(os.path.join(self.video_folder, "*.mp4"))
-            print(f"Video files in folder: {len(video_files)} total")
-
-        except Exception as e:
-            print(e)
-            raise e
-
-    def record_video_manual(self):
-        """Manual video recording using opencv — works headlessly on ORCA."""
+        print(f"Recording manual video to: {video_path}", flush=True)
         try:
-            env = TRexGymWrapper(XML_PATH, render_mode='rgb_array')
-            video_path = os.path.join(self.video_folder, f"trex_manual_step_{self.num_timesteps}.mp4")
-            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-            out = cv2.VideoWriter(video_path, fourcc, 30.0, (1920, 1080))
-
-            print(f"Recording manual video to: {video_path}")
-
             obs, _ = env.reset()
-            done = False
-            step_count = 0
-            total_reward = 0
-
+            total_reward = 0.0
             for _ in range(500):
                 frame = env.render()
                 if frame is not None:
-                    # FIX: cv2.cvtColor does not accept a 'camera' kwarg — removed
-                    frame_bgr = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
-                    out.write(frame_bgr)
-
+                    out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
                 action, _ = self.model.predict(obs, deterministic=True)
                 obs, reward, terminated, truncated, info = env.step(action)
                 total_reward += reward
-                step_count += 1
-
                 if terminated or truncated:
                     obs, _ = env.reset()
+            print(f"Manual video saved: {video_path} (reward {total_reward:.1f})", flush=True)
+        finally:
+            out.release()   # ALWAYS finalize the mp4, even if the loop above throws
+            env.close()
 
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Multi-angle video generation from a saved .zip (for final results)
+# ──────────────────────────────────────────────────────────────────────────────
+def generate_multi_camera_videos(model_path, cameras=None, max_steps=500, output_dir=None):
+    """Render a trained policy from several camera angles into separate mp4s."""
+    if cameras is None:
+        cameras = ["diagonal", "target", "side", "front", "top", "fixed_track"]
+    output_dir = output_dir or TEST_VIDEOS_DIR
+    os.makedirs(output_dir, exist_ok=True)
+
+    print(f"Loading model from: {model_path}", flush=True)
+    model = SAC.load(model_path)
+
+    for camera_name in cameras:
+        print(f"Recording from camera: {camera_name}", flush=True)
+        env = TRexGymWrapper(XML_PATH, render_mode="rgb_array")
+        env.env.eval_mode = True  # fresh start, no RSI injection/capture
+
+        video_path = os.path.join(output_dir, f"trex_{camera_name}_view.mp4")
+        out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (1920, 1080))
+        if not out.isOpened():
+            print(f"  VideoWriter failed to open for {camera_name}, skipping.", flush=True)
+            env.close()
+            continue
+
+        try:
+            obs, _ = env.reset()
+            total_reward = 0.0
+            for step_count in range(max_steps):
+                action, _ = model.predict(obs, deterministic=True)
+                obs, reward, terminated, truncated, info = env.step(action)
+                total_reward += reward
+                try:
+                    env.renderer.update_scene(env.env.data, camera=camera_name)
+                    frame = env.renderer.render()
+                    frame = add_height_overlay(frame, env.env)
+                    out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+                except Exception as e:
+                    print(f"  Camera '{camera_name}' render failed: {e}", flush=True)
+                    break
+                if terminated or truncated:
+                    obs, _ = env.reset()
+            print(f"  Saved {video_path} (reward {total_reward:.1f})", flush=True)
+        finally:
             out.release()
             env.close()
-            print(f"Manual video saved: {video_path}")
-            print(f"Episode stats: {step_count} steps, reward: {total_reward:.1f}")
 
-        except Exception as e:
-            print(f"Manual video recording failed: {e}")
-            import traceback
-            traceback.print_exc()
+    print(f"All videos saved to: {output_dir}/", flush=True)
 
 
-def train_trex():
-    
+# ──────────────────────────────────────────────────────────────────────────────
+# Training
+# ──────────────────────────────────────────────────────────────────────────────
+def lr_schedule(progress_remaining):
+    # progress_remaining: 1.0 at start -> 0.0 at end of training
+    return 3e-4 + (1e-3 - 3e-4) * progress_remaining
+
+
+def train_trex(resume_path=None):
     def make_env():
         return TRexGymWrapper(XML_PATH, curriculum_level=1)
-    
-    def lr_schedule(progress_remaining):   # goes 1.0 -> 0.0 over training
-        return 3e-4 + (1e-3 - 3e-4) * progress_remaining
 
     env = make_vec_env(make_env, n_envs=4)
 
-    n_actions = env.action_space.shape[0]
-    target_entropy=-0.5 * n_actions
+    if resume_path:
+        print(f"Resuming from checkpoint: {resume_path}", flush=True)
+        model = SAC.load(
+            resume_path,
+            env=env,
+            tensorboard_log=TENSORBOARD_LOG_DIR,
+            print_system_info=True,
+        )
+    else:
+        print("Starting fresh SAC model", flush=True)
+        model = SAC(
+            "MlpPolicy",
+            env,
+            learning_rate=lr_schedule,
+            learning_starts=5000,
+            buffer_size=8_000_000,
+            batch_size=256,
+            tau=0.005,
+            train_freq=(1, "step"),
+            gradient_steps=2,
+            verbose=1,
+            tensorboard_log=TENSORBOARD_LOG_DIR,
+            ent_coef="auto",
+            seed=int(os.environ.get("SEED", 0)),
+        )
 
-    def lr_schedule(progress_remaining):
-        # progress_remaining: 1.0 at start → 0.0 at end of training
-        return 3e-4 + (1e-3 - 3e-4) * progress_remaining
-
-    # model = SAC(
-    #     "MlpPolicy",
-    #     env,
-    #     learning_rate=lr_schedule,
-    #     learning_starts=5000,
-    #     buffer_size=8000000,
-    #     batch_size=256,
-    #     tau=0.005,
-    #     train_freq=(1, "step"),
-    #     gradient_steps=2,
-    #     action_noise=None,
-    #     verbose=1,
-    #     tensorboard_log=TENSORBOARD_LOG_DIR,
-    #     ent_coef="auto",
-    #     seed=int(os.environ.get("SEED", 0))
-    # )
-
-
-    # TSTART FROM CHECKPOINT
-    model = SAC.load(
-        os.path.join("/home/cpahl_pdx/trex-project/best_models/sac-93238-eeaebc0-10M"),
-        env=env,
-        tensorboard_log=TENSORBOARD_LOG_DIR,
-        print_system_info=True
-    )
-
-    eval_callback = EvalCallback(
-        env,
-        best_model_save_path=BEST_MODEL_DIR,
-        log_path=LOG_DIR,
-        eval_freq=25000,
-        deterministic=True,
-        render=False
-    )
-
-    video_callback = VideoRecordingCallback(
-        video_folder=TRAINING_VIDEOS_DIR,
-        record_freq=50000,
-        verbose=1
-    )
-    checkpoint_callback = CheckpointCallback(
-        save_freq=max(1_000_000 // 4, 1),
-        save_path="./saved_models/",
-        name_prefix="trex_sac",
-        save_replay_buffer=False,      
-    )
-
-    print("Starting T-Rex SAC training...")
-    print(f"XML: {XML_PATH}")
-    print(f"Observation space: {env.observation_space}")
-    print(f"Action space: {env.action_space}")
-    print(f"Videos will be saved to: {TRAINING_VIDEOS_DIR}")
-    print(f"Tensorboard logs: {TENSORBOARD_LOG_DIR}")
+    callbacks = [
+        VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
+        EvalCallback(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
+                     eval_freq=25000, deterministic=True, render=False),
+        CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/",
+                           name_prefix="trex_sac", save_replay_buffer=False),
+    ]
 
     final_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_final")
     interrupted_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_interrupted")
 
     try:
         model.learn(
-            total_timesteps=5000000,
-            callback=[video_callback, eval_callback, checkpoint_callback],
+            total_timesteps=5_000_000,
+            callback=callbacks,
             reset_num_timesteps=False,
             progress_bar=True,
-            tb_log_name=f"seed_{os.environ.get('SEED', 0)}"
+            tb_log_name=f"seed_{os.environ.get('SEED', 0)}",
         )
         model.save(final_model_path)
-        print(f"Training completed! Model saved to {final_model_path}")
-
+        print(f"Training completed! Model saved to {final_model_path}", flush=True)
     except KeyboardInterrupt:
-        print("\nTraining interrupted by user")
+        print("\nTraining interrupted by user", flush=True)
         model.save(interrupted_model_path)
-        print(f"Model saved to {interrupted_model_path}")
-
+        print(f"Model saved to {interrupted_model_path}", flush=True)
     finally:
         env.close()
 
 
-def test_trained_model(model_path=None):
-    """Test a trained SAC model and record a video."""
-    if model_path is None:
-        model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_final")
-
-    model = SAC.load(model_path)
-    env = TRexGymWrapper(XML_PATH, render_mode='rgb_array')
-    env = gym.wrappers.RecordVideo(
-        env,
-        video_folder=TEST_VIDEOS_DIR,
-        name_prefix="trex_final_test"
-    )
-
-    obs, _ = env.reset()
-    total_reward = 0
-    print("Testing trained SAC model...")
-
-    for step in range(1000):
-        action, _ = model.predict(obs, deterministic=True)
-        obs, reward, terminated, truncated, info = env.step(action)
-        total_reward += reward
-        if terminated or truncated:
-            break
-
-    env.close()
-    print(f"Test completed! Total reward: {total_reward:.2f}")
-    print(f"Test video saved to {TEST_VIDEOS_DIR}")
-
-
 if __name__ == "__main__":
-    train_trex()
+    # --- TRAIN (resume from the saved 10M checkpoint; pass resume_path=None for a fresh run) ---
+    train_trex(resume_path="/home/cpahl_pdx/trex-project/best_models/sac-93238-eeaebc0-10M")
 
-    # test_trained_model()
-
+    # --- MAKE MULTI-ANGLE RESULT VIDEOS FROM A SAVED .ZIP (run after training) ---
     # generate_multi_camera_videos(
-    #     model_path=os.path.join(SAVED_MODELS_DIR, "trex_sac_final"),
-    #     duration_steps=300,
-    #     output_dir=TEST_VIDEOS_DIR
-    # )
+    #     model_path="/home/cpahl_pdx/trex-project/best_models/sac-93238-eeaebc0-10M",
+    #     output_dir=TEST_VIDEOS_DIR,
+    # ) 
