@@ -148,6 +148,7 @@ class TRexEnv:
             self.index = snap["index"]
             self.foot = snap["foot"]
             self.steppe = f"footprint{snap['index']+1}"
+            print(f"INJECT at index {self.index}", flush=True)
             hip = self.data.geom_xpos[self.model.geom("HIPS").id]
             skull = self.data.geom_xpos[self.model.geom("skull").id]
             self.last_hip_x = hip[0]
@@ -167,6 +168,8 @@ class TRexEnv:
             "index": int(self.index),
             "foot": self.foot
         })
+        print("snapshot pool")
+        print(len(self.snapshot_pool))
         if len(self.snapshot_pool) > self.snapshot_pool_max:
             self.snapshot_pool.pop(random.randrange(len(self.snapshot_pool)))
 
@@ -205,7 +208,7 @@ class TRexEnv:
         if (not self.eval_mode) and self.index > self._prev_index and self.index >= self.rsi_min_index:
             self._capture_snapshot()
 
-        self_prev_index = self.index
+        self._prev_index = self.index
         return obs, reward, self._is_done(), {}
     
     def render(self):
@@ -606,8 +609,8 @@ class TRexEnv:
         if abs(torso_pos[1])>.1:
             total_reward += -50
 
-        if self.current_step > 70:
-            total_reward += self.current_step
+        # if self.current_step > 70:
+        #     total_reward += self.current_step
         
         # BAD TOUCHING
         for i in range(self.data.ncon):
