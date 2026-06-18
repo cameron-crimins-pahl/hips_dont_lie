@@ -295,12 +295,12 @@ def train_trex(resume_path=None):
             "MlpPolicy",
             env,
             learning_rate=1e-3,
-            learning_starts=5000,
-            buffer_size=8_000_000,           # holds ~4M real + 4M mirrored transitions
+            learning_starts=25000,
+            buffer_size=3_000_000,           # holds ~4M real + 4M mirrored transitions
             batch_size=256,
             tau=0.005,
             train_freq=(1, "step"),
-            gradient_steps=2,
+            gradient_steps=4,
             verbose=1,
             tensorboard_log=TENSORBOARD_LOG_DIR,
             ent_coef="auto",
