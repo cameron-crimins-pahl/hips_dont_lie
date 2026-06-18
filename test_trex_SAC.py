@@ -294,7 +294,7 @@ def train_trex(resume_path=None):
         model = SAC(
             "MlpPolicy",
             env,
-            learning_rate=lr_schedule,
+            learning_rate=1e-3,
             learning_starts=5000,
             buffer_size=8_000_000,           # holds ~4M real + 4M mirrored transitions
             batch_size=256,
