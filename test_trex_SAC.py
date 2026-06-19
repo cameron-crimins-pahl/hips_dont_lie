@@ -321,7 +321,7 @@ def train_trex(resume_path=None):
     interrupted_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_interrupted")
     try:
         model.learn(
-            total_timesteps=15_000_000,
+            total_timesteps=35_000_000,
             callback=callbacks,
             reset_num_timesteps=not bool(resume_path),
             progress_bar=True,
@@ -338,7 +338,8 @@ def train_trex(resume_path=None):
 
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
-    train_trex(resume_path=None)
+    # train_trex(resume_path=None)
+    train_trex(resume_path="/home/cpahl_pdx/trex-project/best_models/sac-93823-050974f-9M")
 
     # After training, multi-angle result videos from a saved .zip:
     # generate_multi_camera_videos(model_path=os.path.join(SAVED_MODELS_DIR, "trex_sac_final"))
