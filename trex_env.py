@@ -285,7 +285,9 @@ class TRexEnv:
         last_stance = self.last_foot_positions.get("Right" if target_side == "Left" else "Left")
         if last_stance is not None:
             pin_dist = np.linalg.norm(stance_pos - last_stance)
-            reward += 2.0 * np.exp(-10.0 * pin_dist)
+            reward += 5.0 * np.exp(-10.0 * pin_dist)
+            stance_lift = max(0.0, stance_pos[2] - last_stance[2])
+            reward -= 8.0 * stance_lift 
 
         if hasattr(self, "last_fp_dist") and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
@@ -507,7 +509,7 @@ class TRexEnv:
     def _compute_reward(self, action):
 
         v = self.data.qvel[0]
-        tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
+        tail1 = self.data.geom_xpos[self.model.geom("tail1").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
 
         head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
@@ -608,6 +610,9 @@ class TRexEnv:
 
         if abs(torso_pos[1])>.1:
             total_reward += -50
+
+        # if tail1[2] > hip_pos[2]:
+        #     total_reward += -100
 
         # if self.current_step > 70:
         #     total_reward += self.current_step
