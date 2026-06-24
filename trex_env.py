@@ -286,9 +286,9 @@ class TRexEnv:
 
         if last_stance is not None:
             pin_dist = np.linalg.norm(stance_pos - last_stance)
-            reward += 5.0 * np.exp(-10.0 * pin_dist)
-            stance_lift = max(0.0, stance_pos[2] - last_stance[2])
-            reward -= 8.0 * stance_lift 
+            reward += 2.0 * np.exp(-10.0 * pin_dist)
+            # stance_lift = max(0.0, stance_pos[2] - last_stance[2])
+            # reward -= 8.0 * stance_lift 
 
         if hasattr(self, "last_fp_dist") and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
