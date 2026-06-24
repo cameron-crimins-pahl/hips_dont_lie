@@ -336,7 +336,7 @@ class TRexEnv:
         # self.stance_contact_timer[target_side]
         # {"Left": 0.0, "Right": 0.0}
 
-        reward += 0.5 * min(self.stance_contact_timer.get(stance_side, 0), 20)
+        # reward += 0.5 * min(self.stance_contact_timer.get(stance_side, 0), 20)
         
         contact_detected = contact_count > 0
 
