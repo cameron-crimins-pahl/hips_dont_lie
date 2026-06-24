@@ -250,98 +250,6 @@ class TRexEnv:
             balance_reward = -10.0
         return balance_reward
 
-    def _compute_contact_reward(self):
-        reward = 0.0
-        footprints = [
-            (self.data.geom_xpos[self.model.geom("footprint1").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint2").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint3").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint4").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint5").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint6").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint7").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint8").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint9").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint10").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint11").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint12").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint13").id], "Left"),
-        ]
-        footprint_names = ["footprint1","footprint2","footprint3","footprint4","footprint5",
-                           "footprint6","footprint7","footprint8","footprint9","footprint10",
-                           "footprint11","footprint12","footprint13"]
-
-        hip_pos = self.data.geom_xpos[self.data.geom("HIPS").id]
-        heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
-        heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
-        target_pos, target_side = footprints[self.index]
-        self.steppe = footprint_names[self.index]
-        swing_pos = heelL if target_side == "Left" else heelR
-        stance_pos = heelR if target_side == "Left" else heelL
-        
-        dist = np.linalg.norm(swing_pos - target_pos)
-        self.dist_to_footprint = round(float(dist), 3)
-
-        last_stance = self.last_foot_positions.get("Right" if target_side == "Left" else "Left")
-        if last_stance is not None:
-            pin_dist = np.linalg.norm(stance_pos - last_stance)
-            reward += 5.0 * np.exp(-10.0 * pin_dist)
-            stance_lift = max(0.0, stance_pos[2] - last_stance[2])
-            reward -= 8.0 * stance_lift 
-
-        if hasattr(self, "last_fp_dist") and self.last_index == self.index:
-            improvement = self.last_fp_dist - dist
-            reward += 10.0 * max(0.0, improvement)
-        
-        self.last_fp_dist = dist
-        self.last_index = self.index
-
-        current_fp_id = self.model.geom(self.steppe).id
-
-        vec_to_target = target_pos - swing_pos
-        vec_to_target /= (np.linalg.norm(vec_to_target) + 1e-6)
-        dt = self.model.opt.timestep
-        swing_vel = (swing_pos - getattr(self, "prev_swing_pos", swing_pos)) / dt
-        self.prev_swing_pos = np.copy(swing_pos)
-        v_target = np.dot(swing_vel, vec_to_target)
-        reward += 1.0 * max(0, v_target)
-
-        stance_pos = heelR if target_side == "Left" else heelL
-        dt = self.model.opt.timestep
-        stance_vel = (stance_pos - getattr(self, "prev_stance_pos", stance_pos)) / dt
-        self.prev_stance_pos = np.copy(stance_pos)
-        stance_speed = np.linalg.norm(stance_vel)
-        reward -= 0.5 * stance_speed
-
-        contact_detected = False
-        for i in range(self.data.ncon):
-            self.feet_contact = target_pos
-            self.footprint_score = target_side
-            c = self.data.contact[i]
-            if "Left" in target_side:
-                is_toe = (self.data.geom(c.geom1).name in self.left_toe_names and c.geom2 == current_fp_id)
-                is_fp  = (c.geom1 == current_fp_id and self.data.geom(c.geom2).name in self.left_toe_names)
-            else:
-                is_toe = (self.data.geom(c.geom1).name in self.right_toe_names and c.geom2 == current_fp_id)
-                is_fp  = (c.geom1 == current_fp_id and self.data.geom(c.geom2).name in self.right_toe_names)
-
-            if (is_toe or is_fp):
-                completion_bonus = 200 * (self.index + 1)
-                reward += completion_bonus
-                self.chain_score += completion_bonus
-                self.last_foot_positions[target_side] = np.copy(swing_pos)
-                self.last_step_side = target_side
-                self.index = min(self.index + 1, len(footprints) - 1)
-              
-                if target_side=="Left":
-                    self.foot = "Right"
-                else:
-                    self.foot="Left"
-                contact_detected = True
-                break
-
-        return float(reward)
-
     def _compute_contact_reward_with_more_toes(self):
         reward = 0.0
         footprints = [
@@ -378,7 +286,9 @@ class TRexEnv:
 
         if last_stance is not None:
             pin_dist = np.linalg.norm(stance_pos - last_stance)
-            reward += 2.0 * np.exp(-10.0 * pin_dist)
+            reward += 5.0 * np.exp(-10.0 * pin_dist)
+            stance_lift = max(0.0, stance_pos[2] - last_stance[2])
+            reward -= 8.0 * stance_lift 
 
         if hasattr(self, "last_fp_dist") and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
@@ -423,6 +333,11 @@ class TRexEnv:
         # move feet contact and fp score OUT of the loop
         # count the number of toes that contact the footprint, give bonus for each good one
         # maybe I should make this its own function
+        # self.stance_contact_timer[target_side]
+        # {"Left": 0.0, "Right": 0.0}
+
+        reward += 0.5 * min(self.stance_contact_timer.get(stance_side, 0), 20)
+        
         contact_detected = contact_count > 0
 
         if contact_detected:
