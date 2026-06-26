@@ -300,10 +300,11 @@ def train_trex(resume_path=None):
             batch_size=256,
             tau=0.005,
             train_freq=(1, "step"),
-            gradient_steps=8,
+            gradient_steps=5,
             verbose=1,
             tensorboard_log=TENSORBOARD_LOG_DIR,
             ent_coef="auto",
+            target_entropy=-20,
             seed=int(os.environ.get("SEED", 0))
             # replay_buffer_class=MirrorReplayBuffer,
             # replay_buffer_kwargs=dict(mirror_maps=maps),
