@@ -304,7 +304,6 @@ def train_trex(resume_path=None):
             verbose=1,
             tensorboard_log=TENSORBOARD_LOG_DIR,
             ent_coef="auto",
-            target_entropy=-20,
             seed=int(os.environ.get("SEED", 0))
             # replay_buffer_class=MirrorReplayBuffer,
             # replay_buffer_kwargs=dict(mirror_maps=maps),
