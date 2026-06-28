@@ -286,7 +286,7 @@ class TRexEnv:
 
         if last_stance is not None:
             pin_dist = np.linalg.norm(stance_pos - last_stance)
-            reward += 3.5 * np.exp(-10.0 * pin_dist)
+            reward += 5 * np.exp(-10.0 * pin_dist)
             # stance_lift = max(0.0, stance_pos[2] - last_stance[2])
             # reward -= 8.0 * stance_lift 
 
