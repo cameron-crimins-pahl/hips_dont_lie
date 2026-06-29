@@ -287,8 +287,9 @@ class TRexEnv:
         if last_stance is not None:
             pin_dist = np.linalg.norm(stance_pos - last_stance)
             reward += 5 * np.exp(-10.0 * pin_dist)
-            # stance_lift = max(0.0, stance_pos[2] - last_stance[2])
-            # reward -= 8.0 * stance_lift 
+
+            stance_lift = max(0.0, stance_pos[2] - last_stance[2])
+            reward -= 8.0 * stance_lift 
 
         if hasattr(self, "last_fp_dist") and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
@@ -392,9 +393,11 @@ class TRexEnv:
     def _compute_stride_regularization(self, current_action):
 
         reg_reward = 0.0
+
         if hasattr(self, "last_action"):
             action_diff = np.linalg.norm(current_action - self.last_action)
-            reg_reward -= 0.1 * action_diff
+            reg_reward -= 5 * action_diff
+
         self.last_action = np.copy(current_action)
 
         footprints = [
