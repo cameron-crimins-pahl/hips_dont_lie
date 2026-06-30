@@ -393,10 +393,10 @@ class TRexEnv:
     def _compute_stride_regularization(self, current_action):
 
         reg_reward = 0.0
-
+        
         if hasattr(self, "last_action"):
             action_diff = np.linalg.norm(current_action - self.last_action)
-            reg_reward -= 5 * action_diff
+            reg_reward -= 0.1 * action_diff
 
         self.last_action = np.copy(current_action)
 
