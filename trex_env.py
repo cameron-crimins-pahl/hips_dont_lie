@@ -25,13 +25,14 @@ class TRexEnv:
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
 
-        # RSI stuff
-        self.eval_mode = False        # True ONLY for video/eval episodes -> never injects
-        self.rsi_prob = 0.5           # fraction of TRAINING episodes that start mid-trackway
-        self.rsi_min_index = 3        # capture/inject states from the 4th footprint onward
+        self.eval_mode = False       
+        self.rsi_prob = 0.5          
+        self.rsi_min_index = 3        
         self.snapshot_pool = []
         self.snapshot_pool_max = 3000
         self._prev_index = 0
+        self.last_plant_step = 0
+        self.stride_intervals = []
 
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -139,6 +140,8 @@ class TRexEnv:
         self.foot = "Left"
         self.steppe = "footprint1"
         self.low_velocity_steps = 0
+        self.last_plant_step = 0
+        self.stride_intervals =[]
 
         if (not self.eval_mode) and self.snapshot_pool and random.random() < self.rsi_prob:
             snap = random.choice(self.snapshot_pool)
@@ -288,9 +291,6 @@ class TRexEnv:
             pin_dist = np.linalg.norm(stance_pos - last_stance)
             reward += 5 * np.exp(-10.0 * pin_dist)
 
-            stance_lift = max(0.0, stance_pos[2] - last_stance[2])
-            reward -= 8.0 * stance_lift 
-
         if hasattr(self, "last_fp_dist") and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
             reward += 10.0 * max(0.0, improvement)
@@ -352,6 +352,17 @@ class TRexEnv:
             self.last_foot_positions[target_side] = np.copy(swing_pos)
             self.last_step_side = target_side
             self.index = min(self.index + 1, len(footprints) - 1)
+
+            interval = self.current_step - self.last_plant_step
+            self.last_plant_step = self.current_step
+
+            if self.stride_intervals:
+                avg = sum(self.stride_intervals) / len(self.stride_intervals)
+                reward -= 4.0 * abs(interval - avg)
+                
+            self.stride_intervals.append(interval)
+            self.stride_intervals = self.stride_intervals[-6:]   
+    
 
             if target_side=="Left":
                 self.foot ="Right"
