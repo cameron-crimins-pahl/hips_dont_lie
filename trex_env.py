@@ -24,7 +24,7 @@ class TRexEnv:
         self.footprint_score = 0
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
-        self.prev_swing_xy = 0
+        self.prev_swing_xy = None
 
         self.eval_mode = False       
         self.rsi_prob = 0.5          
@@ -145,7 +145,7 @@ class TRexEnv:
         self.low_velocity_steps = 0
 
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
-        self.prev_swing_xy = 0
+        self.prev_swing_xy = None
 
 
         self.last_plant_step = 0
@@ -366,7 +366,7 @@ class TRexEnv:
 
             swing_xy = swing_pos[:2]
 
-            if self.prev_swing_xy >0:
+            if self.prev_swing_xy is not None:
 
                 self.swing_dist[target_side] += np.linalg.norm(swing_xy - self.prev_swing_xy)
 
