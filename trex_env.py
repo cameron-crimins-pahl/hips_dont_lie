@@ -383,7 +383,7 @@ class TRexEnv:
 
             if self.index > 1:
                 if self.stride_intervals:
-                    reward -= 15 * abs(interval - 20)
+                    reward -= 4 * abs(interval - 20)
                 
             self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
