@@ -24,6 +24,7 @@ class TRexEnv:
         self.footprint_score = 0
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
         self.low_velocity_steps = 0
+        self.prev_swing_xy = 0
 
         self.eval_mode = False       
         self.rsi_prob = 0.5          
@@ -33,6 +34,8 @@ class TRexEnv:
         self._prev_index = 0
         self.last_plant_step = 0
         self.stride_intervals = []
+        self.swing_dist = {"Left": 0.0, "Right": 0.0}
+
 
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -140,6 +143,11 @@ class TRexEnv:
         self.foot = "Left"
         self.steppe = "footprint1"
         self.low_velocity_steps = 0
+
+        self.swing_dist = {"Left": 0.0, "Right": 0.0}
+        self.prev_swing_xy = 0
+
+
         self.last_plant_step = 0
         self.stride_intervals =[]
 
@@ -356,12 +364,29 @@ class TRexEnv:
             interval = self.current_step - self.last_plant_step
             self.last_plant_step = self.current_step
 
-            if self.stride_intervals:
-                avg = sum(self.stride_intervals) / len(self.stride_intervals)
-                reward -= 4.0 * abs(interval - avg)
+            swing_xy = swing_pos[:2]
+
+            if self.prev_swing_xy >0:
+
+                self.swing_dist[target_side] += np.linalg.norm(swing_xy - self.prev_swing_xy)
+
+            self.prev_swing_xy = np.copy(swing_xy)
+
+            if target_side == "Left":
+                other = "Right"
+            else:
+                other ="Left"
+
+            if self.swing_dist[other] > 0:
+                reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
+                self.swing_dist[target_side] = 0.0 
+
+            if self.index > 1:
+                if self.stride_intervals:
+                    reward -= 15 * abs(interval - 20)
                 
             self.stride_intervals.append(interval)
-            self.stride_intervals = self.stride_intervals[-6:]   
+            # self.stride_intervals = self.stride_intervals[-6:]   
     
 
             if target_side=="Left":

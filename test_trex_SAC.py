@@ -314,7 +314,7 @@ def train_trex(resume_path=None):
         EvalCallback(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
                      eval_freq=25000, deterministic=True, render=False),
         CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/",
-                           name_prefix="trex_sac", save_replay_buffer=False),
+                           name_prefix="trex_sac", save_replay_buffer=True),
     ]
 
     final_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_final")
