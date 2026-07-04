@@ -378,12 +378,12 @@ class TRexEnv:
                 other ="Left"
 
             if self.swing_dist[other] > 0:
-                reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
+                reward -= 5.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
                 self.swing_dist[target_side] = 0.0 
 
             if self.index > 1:
                 if self.stride_intervals:
-                    reward -= 4 * abs(interval - 20)
+                    reward -= 15 * abs(interval - 20)
                 
             self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
@@ -536,7 +536,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 75.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
@@ -548,7 +548,7 @@ class TRexEnv:
 
             total_reward +=75
 
-        elif 1 < v < 3:
+        elif 1 < v < 2:
 
             total_reward += 150
 
@@ -579,7 +579,7 @@ class TRexEnv:
             # if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
             #     total_reward -= 5.0
 
-            if ("ARMS" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+            if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 100
 
             # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur","floor"]):
