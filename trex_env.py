@@ -539,7 +539,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 50.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
@@ -558,7 +558,7 @@ class TRexEnv:
         # else:
         #     total_reward += -10
 
-        v_target = 1.2
+        v_target = 2
 
         sigma    = 0.6
 
