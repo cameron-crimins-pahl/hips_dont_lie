@@ -378,12 +378,12 @@ class TRexEnv:
                 other ="Left"
 
             if self.swing_dist[other] > 0:
-                reward -= 5.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
+                reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
                 self.swing_dist[target_side] = 0.0 
 
             if self.index > 1:
                 if self.stride_intervals:
-                    reward -= 15 * abs(interval - 20)
+                    reward -= 4 * abs(interval - 20)
                 
             self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
