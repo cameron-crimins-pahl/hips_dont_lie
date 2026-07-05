@@ -35,6 +35,7 @@ class TRexEnv:
         self.last_plant_step = 0
         self.stride_intervals = []
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
+        self.v_filt = 0.0
 
 
         self._get_obs()
@@ -51,6 +52,7 @@ class TRexEnv:
         self.feet_contact = "none"
         self.skull_score = 0
         self.data.ctrl[:] = 0.0
+        
         
         self.index = 0
         self.chain_score = 0.0
@@ -150,6 +152,7 @@ class TRexEnv:
 
         self.last_plant_step = 0
         self.stride_intervals =[]
+        self.v_filt = 0.0
 
         if (not self.eval_mode) and self.snapshot_pool and random.random() < self.rsi_prob:
             snap = random.choice(self.snapshot_pool)
@@ -536,7 +539,7 @@ class TRexEnv:
 
         if forward_delta > 0:
 
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
+            total_reward += 50.0 * forward_delta   # ~3 pts/step while moving forward
 
         else:
 
@@ -544,16 +547,26 @@ class TRexEnv:
 
         self.skull_score = forward_delta
 
-        if 1 > v > 0:
+        # if 1 > v > 0:
 
-            total_reward +=75
+        #     total_reward +=75
 
-        elif 1 < v < 2:
+        # elif 1 < v < 2:
 
-            total_reward += 150
+        #     total_reward += 150
 
-        else:
-            total_reward += -10
+        # else:
+        #     total_reward += -10
+
+        v_target = 1.2
+
+        sigma    = 0.6
+
+        alpha    = 0.05
+
+        self.v_filt = (1 - alpha) * getattr(self, "v_filt", 0.0) + alpha * v
+
+        total_reward += 150.0 * np.exp(-((self.v_filt - v_target) ** 2) / (2 * sigma ** 2))
 
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
