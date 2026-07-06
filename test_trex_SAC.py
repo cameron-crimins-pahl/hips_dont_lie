@@ -126,13 +126,13 @@ def add_height_overlay(frame, env):
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("CAMERA", CAMERA, 1)
-    draw_row("HEAD DIR", f"{yaw_deg:.1f} ({deg_to_compass(yaw_deg)})º", 2)
+    draw_row("HEAD DIR", f"{yaw_deg:.1f} ({deg_to_compass(yaw_deg)})deg", 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
     draw_row("HIP Y-OFF", f"{-abs(hip_pos[1]):.2f}m", 5)
     draw_row("CoM HEIGHT", f"{com_pos[2]:.2f}m", 6)
     draw_row("HIP HEIGHT", f"{hip_pos[2]:.2f}m", 7)
-    draw_row("LOW VEL TIMESTEPS", f"{env.low_velocity_steps:.2f}", 89)
+    draw_row("LOW VEL TIMESTEPS", f"{env.low_velocity_steps:.2f}", 8)
     draw_row("HIP VEL", f"{env.data.qvel[0]:.2f}", 9)
     balance_color = (0, 255, 0) if com_offset_x > 0.3 else (0, 0, 255)
     draw_row("STABILITY", f"{com_offset_x:.2f}m ahead of feet", 10, balance_color)
@@ -142,6 +142,7 @@ def add_height_overlay(frame, env):
     draw_row("SKULL XYZ", f"[{skull_pos[0]:.2f}, {skull_pos[1]:.2f}, {skull_pos[2]:.2f}]", 14, (200, 200, 200))
     draw_row("FOOT L/R X", f"L:{foot_L[0]:.2f} R:{foot_R[0]:.2f}", 15, (200, 200, 200))
     draw_row("HIP X", f"{hip_pos[0]:.2f}", 16, (200, 200, 200))
+    draw_row("footstep ticker", f"{env.foot_contact_ticker}", 17, (200, 200, 200))
     return frame
 
 

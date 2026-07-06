@@ -62,6 +62,8 @@ class TRexEnv:
         self.left_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "L_z" in self.model.geom(id).name]
         self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "R_x" in self.model.geom(id).name]
         self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
+        self.foot_contact_ticker = {}
+
         self.com_velocity = 0
 
         mujoco.mj_step(self.model, self.data)
@@ -145,6 +147,7 @@ class TRexEnv:
         self.foot = "Left"
         self.steppe = "footprint1"
         self.low_velocity_steps = 0
+        self.foot_contact_ticker = {}
 
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.prev_swing_xy = None
@@ -174,6 +177,16 @@ class TRexEnv:
         self._prev_index = self.index
 
         return self._get_obs()
+    
+    def _foot_on_print(self, side, print_name):
+        foot = self.left_foot_geoms if side == "Left" else self.right_foot_geoms
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else ""
+            g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else ""
+            if (g1 in foot and g2 == print_name) or (g2 in foot and g1 == print_name):
+                return True
+        return False
 
     def _capture_snapshot(self):
         self.snapshot_pool.append({
@@ -209,13 +222,20 @@ class TRexEnv:
         return np.zeros(3)
 
     def step(self, action):
-
         self.data.ctrl[:] = action
         for _ in range(10):
             mujoco.mj_step(self.model, self.data)
             if self._is_unstable():
                 return self._get_obs(), -10.0, True, {}
+            
         obs = self._get_obs()
+            
+        for i, (_, side) in enumerate(self.footprints):
+            print_name = f"footprint{i+1}"
+            if self._foot_on_print(side, print_name):
+                self.foot_contact_ticker[print_name] = \
+                    self.foot_contact_ticker.get(print_name, 0.0) + self.dt * 10
+
         reward = self._compute_reward(action)
         self.current_step += 1
 
@@ -223,6 +243,7 @@ class TRexEnv:
             self._capture_snapshot()
 
         self._prev_index = self.index
+
         return obs, reward, self._is_done(), {}
     
     def render(self):
@@ -359,8 +380,10 @@ class TRexEnv:
             completion_bonus = 200 * (self.index + 1)
             multi_toe_bonus = 15 * (contact_count - 1)
             reward += completion_bonus + multi_toe_bonus
+
             self.chain_score += completion_bonus + multi_toe_bonus
             self.last_foot_positions[target_side] = np.copy(swing_pos)
+
             self.last_step_side = target_side
             self.index = min(self.index + 1, len(footprints) - 1)
 
@@ -398,7 +421,7 @@ class TRexEnv:
                 self.foot="Left"
 
             contact_detected = True
-
+        
         return float(reward)
     
     def _compute_dynamic_locomotion_reward(self):
@@ -547,16 +570,13 @@ class TRexEnv:
 
         self.skull_score = forward_delta
 
-        if 1.75 > v > 0:
+        if 1 > v > 0:
 
             total_reward += 75
 
-        elif 1.75 < v < 2.25:
+        elif 1 < v < 3:
 
             total_reward += 150
-
-        elif 2.25 < v < 2.75:
-            total_reward += 25
 
         else:
 
