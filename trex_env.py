@@ -549,7 +549,7 @@ class TRexEnv:
 
         if 1.75 > v > 0:
 
-            total_reward += 35
+            total_reward += 75
 
         elif 1.75 < v < 2.25:
 
@@ -560,7 +560,7 @@ class TRexEnv:
 
         else:
 
-            total_reward += -15
+            total_reward += -10
 
 
 
