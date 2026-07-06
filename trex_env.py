@@ -559,7 +559,7 @@ class TRexEnv:
         #     total_reward += -10
 
         if v < 0.05:
-            total_reward +=-100
+            total_reward +=-10
 
         v_target = 2
 
