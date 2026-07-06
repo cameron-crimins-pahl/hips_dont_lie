@@ -558,6 +558,9 @@ class TRexEnv:
         # else:
         #     total_reward += -10
 
+        if v < 0.05:
+            total_reward +=-100
+
         v_target = 2
 
         sigma    = 0.6
