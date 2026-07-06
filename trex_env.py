@@ -179,7 +179,7 @@ class TRexEnv:
         return self._get_obs()
     
     def _foot_on_print(self, side, print_name):
-        foot = self.left_foot_geoms if side == "Left" else self.right_foot_geoms
+        foot = self.left_toe_names if side == "Left" else self.right_toe_names
         for i in range(self.data.ncon):
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else ""
