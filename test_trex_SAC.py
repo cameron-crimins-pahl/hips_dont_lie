@@ -142,7 +142,25 @@ def add_height_overlay(frame, env):
     draw_row("SKULL XYZ", f"[{skull_pos[0]:.2f}, {skull_pos[1]:.2f}, {skull_pos[2]:.2f}]", 14, (200, 200, 200))
     draw_row("FOOT L/R X", f"L:{foot_L[0]:.2f} R:{foot_R[0]:.2f}", 15, (200, 200, 200))
     draw_row("HIP X", f"{hip_pos[0]:.2f}", 16, (200, 200, 200))
-    draw_row("footstep ticker", f"{env.foot_contact_ticker}", 17, (200, 200, 200))
+    draw_row("FOOTSTEP TICKER", f"{env.foot_contact_ticker:.2f}", 17, (200, 200, 200))
+
+    tick_scale, tick_h = 0.4, 18
+
+    y_start = 50 + 17 * line_h              
+
+    active = [(int(k.replace("footprint", "")), v)
+              for k, v in env.foot_contact_ticker.items() if v > 0]
+
+    if not active:
+        cv2.putText(frame, "DWELL: -", (margin_x + 1, y_start + 1), font, tick_scale, (0, 0, 0), 2)
+        cv2.putText(frame, "DWELL: -", (margin_x,     y_start),     font, tick_scale, (200, 200, 200), 1)
+
+    for i, (n, secs) in enumerate(sorted(active)):
+        y = y_start + i * tick_h
+        txt = f"footprint{n}: {secs:.2f}s"
+        cv2.putText(frame, txt, (margin_x + 1, y + 1), font, tick_scale, (0, 0, 0), 2)       
+        cv2.putText(frame, txt, (margin_x,     y),     font, tick_scale, (200, 200, 200), 1) 
+
     return frame
 
 
