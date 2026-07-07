@@ -511,7 +511,7 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        smoothness_weight  = 2.5
+        smoothness_weight  = 3
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -609,7 +609,7 @@ class TRexEnv:
             #     total_reward -= 5.0
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 50
+                total_reward -= 25
 
             # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur","floor"]):
             #     total_reward -= 50
