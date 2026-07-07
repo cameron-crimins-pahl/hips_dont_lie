@@ -314,7 +314,7 @@ def train_trex(resume_path=None):
             env,
             learning_rate=1e-3,
             learning_starts=25000,
-            buffer_size=3_000_000,
+            buffer_size=4_000_000,
             batch_size=256,
             tau=0.005,
             train_freq=(4, "step"),
