@@ -8,6 +8,12 @@ from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.buffers import ReplayBuffer
 from stable_baselines3.common.callbacks import BaseCallback, EvalCallback, CheckpointCallback
 
+from dataclasses import dataclass
+
+from viz_extras import (
+    tune_force_scale, set_vis_flags, update_trackway_colors,
+    decorate_scene, draw_readouts, clear_trails,
+)
 from trex_env import TRexEnv
 from config import (
     XML_PATH,
@@ -20,6 +26,75 @@ from config import (
 )
 
 CAMERA = "fixed_track"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Render feature config  (which overlays/decorations to draw)
+# ──────────────────────────────────────────────────────────────────────────────
+#   hud        numeric overlay + dwell ticker      (add_height_overlay)
+#   grf        ground-reaction-force arrows        (contactforce vis flag)
+#   trail      CoM ribbon + balance dot            (decorate_scene)
+#   trackway   footprints light up on contact      (update_trackway_colors)
+#   froude     speed / Froude / WALK-RUN readout   (draw_readouts)
+#   chronogram footfall gait strip                 (draw_readouts)
+ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram")
+
+
+@dataclass
+class RenderConfig:
+    features: frozenset = frozenset(ALL_FEATURES)
+    cameras: tuple = ("diagonal", "target", "side", "front", "top", "fixed_track")
+    max_steps: int = 500
+    fps: int = 30
+    width: int = 1920
+    height: int = 1080
+
+
+def resolve_features(tokens):
+    """Comma-string or list -> validated feature set.
+    Special tokens: 'all', 'none', 'gait' (= froude + chronogram)."""
+    if isinstance(tokens, str):
+        tokens = tokens.split(",")
+    out = set()
+    for t in tokens:
+        t = t.strip().lower()
+        if not t:
+            continue
+        if t == "all":
+            out |= set(ALL_FEATURES)
+        elif t == "none":
+            out = set()
+        elif t == "gait":
+            out |= {"froude", "chronogram"}
+        elif t in ALL_FEATURES:
+            out.add(t)
+        else:
+            raise ValueError(
+                f"unknown feature '{t}'; valid: {list(ALL_FEATURES)} + all/none/gait")
+    return frozenset(out)
+
+
+def render_frame(renderer, env, camera, viz):
+    """Single render path shared by the wrapper and the multi-camera exporter.
+    Every feature is gated by viz.features so the CLI can toggle each one."""
+    feats = viz.features
+    set_vis_flags(renderer, grf=("grf" in feats))
+    if "trackway" in feats:
+        update_trackway_colors(env)            # sets geom_rgba -> before update_scene
+    renderer.update_scene(env.data, camera=camera)
+    if "trail" in feats:
+        decorate_scene(renderer, env)          # adds ribbon/dot -> after update_scene
+    frame = renderer.render()
+    if "hud" in feats:
+        frame = add_height_overlay(frame, env, camera=camera)
+    if ("froude" in feats) or ("chronogram" in feats):
+        frame = draw_readouts(frame, env,
+                              show_froude=("froude" in feats),
+                              show_chronogram=("chronogram" in feats))
+    return frame
+
+
+DEFAULT_VIZ = RenderConfig()
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -104,7 +179,7 @@ def deg_to_compass(deg):
     return dirs[int((deg + 22.5) // 45) % 8]
 
 
-def add_height_overlay(frame, env):
+def add_height_overlay(frame, env, camera=None):
     hip_pos = env.data.geom_xpos[env.model.geom("HIPS").id]
     skull_pos = env.data.geom_xpos[env.model.geom("skull").id]
     foot_L = env.data.xpos[env.model.body("toe_3_1_L").id]
@@ -125,8 +200,8 @@ def add_height_overlay(frame, env):
         cv2.putText(frame, f"{label}: {value}", (margin_x, y), font, f_scale, color, f_thick)
 
     draw_row("EPISODE STEP", env.current_step, 0)
-    draw_row("CAMERA", CAMERA, 1)
-    draw_row("HEAD DIR", f"{yaw_deg:.1f} ({deg_to_compass(yaw_deg)})deg", 2)
+    draw_row("CAMERA", camera or CAMERA, 1)
+    draw_row("HEAD DIR", f"{yaw_deg:.1f}deg", 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
     draw_row("HIP Y-OFF", f"{-abs(hip_pos[1]):.2f}m", 5)
@@ -167,19 +242,22 @@ def add_height_overlay(frame, env):
 # Gym wrapper
 # ──────────────────────────────────────────────────────────────────────────────
 class TRexGymWrapper(gym.Env):
-    def __init__(self, xml_path, render_mode=None, curriculum_level=1):
+    def __init__(self, xml_path, render_mode=None, curriculum_level=1, viz=None):
         super().__init__()
         self.curriculum_level = curriculum_level
+        self.viz = viz or DEFAULT_VIZ
         self.env = TRexEnv(xml_path, render_mode)
         self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(self.env.action_size,), dtype=np.float32)
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, shape=(self.env.observation_size,), dtype=np.float32)
         self.render_mode = render_mode
         if render_mode == "rgb_array":
-            self.renderer = mujoco.Renderer(self.env.model, height=1080, width=1920)
+            self.renderer = mujoco.Renderer(self.env.model, height=self.viz.height, width=self.viz.width)
+            tune_force_scale(self.env.model)
 
     def reset(self, seed=None, options=None):
         if seed is not None:
             np.random.seed(seed)
+        clear_trails(self.env)
         return self.env.reset().astype(np.float32), {}
 
     def step(self, action):
@@ -188,11 +266,7 @@ class TRexGymWrapper(gym.Env):
 
     def render(self):
         if self.render_mode == "rgb_array":
-            self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_COM] = True
-            self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_CONTACTPOINT] = True
-            self.renderer._scene_option.flags[mujoco.mjtVisFlag.mjVIS_ACTUATOR] = True
-            self.renderer.update_scene(self.env.data, camera=CAMERA)
-            return add_height_overlay(self.renderer.render(), self.env)
+            return render_frame(self.renderer, self.env, CAMERA, self.viz)
         return self.env.render()
 
     def close(self):
@@ -247,29 +321,33 @@ class VideoRecordingCallback(BaseCallback):
 # ──────────────────────────────────────────────────────────────────────────────
 # Multi-angle video generation from a saved .zip (for final results)
 # ──────────────────────────────────────────────────────────────────────────────
-def generate_multi_camera_videos(model_path, cameras=None, max_steps=500, output_dir=None):
-    if cameras is None:
-        cameras = ["diagonal", "target", "side", "front", "top", "fixed_track"]
+def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
+    """Render one video per camera for a saved .zip, honoring viz.features.
+    Output files are tagged with the model name so runs don't overwrite."""
+    viz = viz or RenderConfig()
     output_dir = output_dir or TEST_VIDEOS_DIR
     os.makedirs(output_dir, exist_ok=True)
     model = SAC.load(model_path)
-    for camera_name in cameras:
-        env = TRexGymWrapper(XML_PATH, render_mode="rgb_array")
+    tag = os.path.splitext(os.path.basename(model_path))[0]
+    print(f"[{tag}] features={sorted(viz.features)} cameras={list(viz.cameras)}", flush=True)
+
+    for camera_name in viz.cameras:
+        env = TRexGymWrapper(XML_PATH, render_mode="rgb_array", viz=viz)
         env.env.eval_mode = True
-        video_path = os.path.join(output_dir, f"trex_{camera_name}_view.mp4")
-        out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (1920, 1080))
+        video_path = os.path.join(output_dir, f"{tag}_{camera_name}.mp4")
+        out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"),
+                              float(viz.fps), (viz.width, viz.height))
         if not out.isOpened():
             print(f"VideoWriter failed for {camera_name}, skipping.", flush=True)
             env.close()
             continue
         try:
             obs, _ = env.reset()
-            for _ in range(max_steps):
+            for _ in range(viz.max_steps):
                 action, _ = model.predict(obs, deterministic=True)
                 obs, reward, terminated, truncated, info = env.step(action)
                 try:
-                    env.renderer.update_scene(env.env.data, camera=camera_name)
-                    frame = add_height_overlay(env.renderer.render(), env.env)
+                    frame = render_frame(env.renderer, env.env, camera_name, viz)
                     out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
                 except Exception as e:
                     print(f"Camera '{camera_name}' render failed: {e}", flush=True)
@@ -287,7 +365,7 @@ def generate_multi_camera_videos(model_path, cameras=None, max_steps=500, output
 # ──────────────────────────────────────────────────────────────────────────────
 def lr_schedule(progress_remaining):
     return 3e-4 + (1e-3 - 3e-4) * progress_remaining
-
+ 
 
 def train_trex(resume_path=None):
     def make_env():
@@ -331,7 +409,7 @@ def train_trex(resume_path=None):
         VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
         EvalCallback(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
                      eval_freq=25000, deterministic=True, render=False),
-        CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/",
+        CheckpointCallback(save_freq=max(5_000_000 // 4, 1), save_path="./saved_models/",
                            name_prefix="trex_sac", save_replay_buffer=True),
     ]
 
@@ -359,5 +437,6 @@ if __name__ == "__main__":
     # train_trex(resume_path=None)
     train_trex(resume_path=None)
 
-    # After training, multi-angle result videos from a saved .zip:
-    # generate_multi_camera_videos(model_path=os.path.join(SAVED_MODELS_DIR, "trex_sac_final"))
+    # After training, generate result videos with the CLI (feature toggles + zip selection):
+    #   python make_videos.py --model saved_models/trex_sac_final.zip \
+    #       --cameras side,front,fixed_track --features hud,grf,trail,gait

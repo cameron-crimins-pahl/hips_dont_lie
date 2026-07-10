@@ -489,7 +489,7 @@ class TRexEnv:
     def _compute_reward(self, action):
 
         v = self.data.qvel[0]
-        tail1 = self.data.geom_xpos[self.model.geom("tail1").id]
+        tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
 
         head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
@@ -509,7 +509,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 75 * max(head_align, 0.0) - 5 * head_tilt_up
 
         smoothness_weight  = 3
 
@@ -582,8 +582,6 @@ class TRexEnv:
 
             total_reward += -10
 
-
-
         # if the skull is BEHIND the first torso then minus 100
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
@@ -594,8 +592,8 @@ class TRexEnv:
         if abs(torso_pos[1])>.1:
             total_reward += -50
 
-        # if tail1[2] > hip_pos[2]:
-        #     total_reward += -100
+        if tail6[2] < 0.5:
+            total_reward += -20
 
         # if self.current_step > 70:
         #     total_reward += self.current_step
