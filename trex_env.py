@@ -509,9 +509,9 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 75 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 65 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        smoothness_weight  = 3
+        smoothness_weight  = 3.5
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -591,9 +591,6 @@ class TRexEnv:
 
         if abs(torso_pos[1])>.1:
             total_reward += -50
-
-        if tail6[2] < 0.5:
-            total_reward += -20
 
         # if self.current_step > 70:
         #     total_reward += self.current_step
