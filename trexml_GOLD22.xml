@@ -194,7 +194,7 @@
             <joint name="metatarsalL_joint" pos="-0.612 0.5 0.811" axis="0 1 0" range="-1.6 0"/>
             <geom name="metatarsalL_w" size="0.05" pos="-.55 0.5 0.1" mass="5" rgba="0 255 0 1"/>
             <geom name="metatarsalL_k" size="0.05" pos="-.65 0.5 0.77" mass="5" rgba="0 255 0 1"/>
-            <geom name="metatarsalL" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalL" mass="50"/>
+            <geom name="metatarsalL" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalL" />
             <!-- <site name="metatarsalL_site" pos="-0.612 0.5 0.811" size="0.15"/> -->
             <body name="toe_3_1_L">
               <joint name="toe_3_1_L" pos="-0.36 0.53 0.2" axis="0 1 0" range="0 .4"/>
@@ -231,7 +231,7 @@
           <!-- <site name="tibiaR_knee_site" pos="-0.385 -0.5 1.904" size="0.2"/> -->
           <body name="metatarsalR">
             <joint name="metatarsalR_joint" pos="-0.559 -0.5 0.79" axis="0 1 0" range="-1.6 0"/>
-            <geom name="metatarsalR" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalR" mass="50"/>
+            <geom name="metatarsalR" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalR"/>
             <geom name="metatarsalR_w" size="0.05" pos="-.56 -0.5 0.05" mass="5" rgba="1 0 0 0.5"/>
             <geom name="metatarsalR_k" size="0.05" pos="-.65 -0.5 0.77" mass="5" rgba="1 0 0 0.5"/>
             <!-- <site name="metatarsalR_site" pos="-0.559 -0.5 0.79" size="0.05"/> -->
