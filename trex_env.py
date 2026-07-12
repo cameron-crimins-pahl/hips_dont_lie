@@ -509,7 +509,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 65 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
         smoothness_weight  = 3
 
