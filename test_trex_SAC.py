@@ -3,6 +3,7 @@ import numpy as np
 import gymnasium as gym
 import cv2
 import mujoco
+import glob, re
 from stable_baselines3 import SAC
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.buffers import ReplayBuffer
@@ -274,6 +275,30 @@ class TRexGymWrapper(gym.Env):
         if hasattr(self, "renderer"):
             self.renderer.close()
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Checkpoint cleanup
+# ──────────────────────────────────────────────────────────────────────────────
+class CheckpointKeepN(CheckpointCallback):
+    """CheckpointCallback that prunes old replay-buffer pkls, keeping the N newest."""
+    def __init__(self, *args, keep_buffers=2, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.keep_buffers = keep_buffers
+
+    def _on_step(self):
+        result = super()._on_step()
+        if self.n_calls % self.save_freq == 0:          # just saved -> prune
+            pat = os.path.join(self.save_path, f"{self.name_prefix}_replay_buffer_*_steps.pkl")
+            files = sorted(glob.glob(pat),
+                           key=lambda p: int(re.search(r"_(\d+)_steps", p).group(1)))
+            for old in files[:-self.keep_buffers]:      # all but the newest N
+                try:
+                    os.remove(old)
+                    if self.verbose:
+                        print(f"[prune] {os.path.basename(old)}", flush=True)
+                except OSError as e:
+                    print(f"[prune] failed {old}: {e}", flush=True)
+        return result
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Periodic training-video recorder
@@ -376,6 +401,13 @@ def train_trex(resume_path=None):
     if resume_path:
         print(f"Resuming from checkpoint: {resume_path}", flush=True)
         model = SAC.load(resume_path, env=env, tensorboard_log=TENSORBOARD_LOG_DIR, print_system_info=True)
+        # buf = resume_path.replace(".zip", "").replace("_steps", "_replay_buffer") + "_steps.pkl"
+        buf = "saved_models/trex_sac_replay_buffer_35000000_steps.pkl"
+
+        # or just hardcode: "saved_models/trex_sac_replay_buffer_35000000_steps.pkl"
+        if os.path.exists(buf):
+            model.load_replay_buffer(buf)
+            print(f"Loaded replay buffer: {model.replay_buffer.size()} transitions", flush=True)
     else:
         # ---- build & verify the mirror maps from the raw model ----
         raw_env = TRexEnv(XML_PATH)
@@ -407,17 +439,23 @@ def train_trex(resume_path=None):
 
     callbacks = [
         VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
+
         EvalCallback(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
                      eval_freq=25000, deterministic=True, render=False),
+
         CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/",
                            name_prefix="trex_sac", save_replay_buffer=True),
+
+        CheckpointKeepN(save_freq=max(5_000_000 // 4, 1), save_path="./saved_models/",
+                name_prefix="trex_sac", save_replay_buffer=True,
+                keep_buffers=2, verbose=1)
     ]
 
     final_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_final")
     interrupted_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_interrupted")
     try:
         model.learn(
-            total_timesteps=35_000_000,
+            total_timesteps=45_000_000,
             callback=callbacks,
             reset_num_timesteps=not bool(resume_path),
             progress_bar=True,
@@ -435,7 +473,7 @@ def train_trex(resume_path=None):
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
     # train_trex(resume_path=None)
-    train_trex(resume_path=None)
+    train_trex(resume_path="best_models/sac-95529-7358fa7-35M.zip")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \

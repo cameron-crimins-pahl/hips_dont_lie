@@ -93,7 +93,7 @@
     
     <body name="HIPS" pos="0 0 3">
       <joint name="root" type="free" limited="false" actuatorfrclimited="false" frictionloss="0.1"/>
-      <geom name="HIPS" type="mesh" mass="125" mesh="HIPS" pos="0 0 -3"/>
+      <geom name="HIPS" type="mesh" mass="150" mesh="HIPS" pos="0 0 -3"/>
       <camera name="track" target="HIPS" pos="0 -12 3.3" quat="0.707107 0.707107 0 0"/>
       <camera name="follow_close" target="HIPS" pos="-3 -5 2"/>
       <!-- <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/> -->
