@@ -71,10 +71,31 @@ def _foot_on_print(env, side, print_name):
 
 
 def clear_trails(env):
-    """Call from wrapper.reset() so the ribbon/chronogram/Froude EMA restart."""
-    for a in ("_com_trail", "_gait_hist", "_fr_ema"):
+    """Call from wrapper.reset() so the ribbon/chronogram/Froude EMA/landings restart."""
+    for a in ("_com_trail", "_gait_hist", "_fr_ema", "_landings", "_prev_stance"):
         if hasattr(env, a):
             delattr(env, a)
+
+
+def _foot_xy(env, side):
+    """Planar (x, y) of the middle toe body for one foot."""
+    body = "toe_3_1_L" if side == "Left" else "toe_3_1_R"
+    return env.data.xpos[env.model.body(body).id][:2].copy()
+
+
+def _touchdowns(env):
+    """Rising-edge stance detection -> running list of (side, xy) landings.
+    This is where the foot ACTUALLY planted, i.e. the print the animal would
+    have left, as opposed to the target print geom it was aiming for."""
+    ld, rd = foot_stance(env)
+    prev = env.__dict__.setdefault("_prev_stance", (ld, rd))
+    landings = env.__dict__.setdefault("_landings", [])
+    if ld and not prev[0]:
+        landings.append(("Left", _foot_xy(env, "Left")))
+    if rd and not prev[1]:
+        landings.append(("Right", _foot_xy(env, "Right")))
+    env._prev_stance = (ld, rd)
+    return landings
 
 
 # ── one-time model / renderer setup ───────────────────────────────────────────
@@ -201,7 +222,8 @@ def _froude(env):
     return (ema * ema) / (G * L), ema, L
 
 
-def draw_readouts(frame, env, show_froude=True, show_chronogram=True, origin=(1500, 70)):
+def draw_readouts(frame, env, show_froude=True, show_chronogram=True,
+                  show_minimap=False, origin=(1500, 70)):
     if show_froude:
         font = cv2.FONT_HERSHEY_DUPLEX
         x0, y0 = origin
@@ -220,8 +242,106 @@ def draw_readouts(frame, env, show_froude=True, show_chronogram=True, origin=(15
         row("FROUDE", f"{fr:.2f}", 1)
         row("GAIT", verdict, 2, vcolor)
 
+    # minimap owns the bottom strip; chronogram stacks above it when both are on
     if show_chronogram:
-        _draw_chronogram(frame, env)
+        _draw_chronogram(frame, env, bottom_pad=250 if show_minimap else 64)
+    if show_minimap:
+        draw_minimap(frame, env)
+    return frame
+
+
+def _targets_xy(env, n_prints=13):
+    """Cached (n,2) array of the target footprint geom centers."""
+    if not hasattr(env, "_fp_xy"):
+        env._fp_xy = np.array([
+            env.data.geom_xpos[env.model.geom(f"footprint{i}").id][:2]
+            for i in range(1, n_prints + 1)
+        ])
+    return env._fp_xy
+
+
+def draw_minimap(frame, env, n_prints=13, rect=None, pad_m=1.2, show_error=True):
+    """
+    Bird's-eye trackway panel.
+
+      hollow ring  = target footprint geom (where it SHOULD land)
+      filled dot   = where the foot ACTUALLY planted (the print it would leave)
+      short line   = registration error, target -> actual
+      dashed ring  = live foot position right now
+
+    Left prints are odd (1,3,5...), right are even, matching the side
+    convention used everywhere else in this module.
+    """
+    H, W = frame.shape[:2]
+    if rect is None:                                  # bottom-spanning strip
+        rect = (int(0.06 * W), H - 185, int(0.88 * W), 150)
+    x0, y0, w, h = rect
+
+    font = cv2.FONT_HERSHEY_DUPLEX
+    L_col = (0, 220, 255)      # left  (same hues as the chronogram rows)
+    R_col = (255, 140, 40)     # right
+    HIT   = (120, 255, 120)
+
+    T = _targets_xy(env, n_prints)
+    xmin, xmax = T[:, 0].min() - pad_m, T[:, 0].max() + pad_m
+    ymin, ymax = T[:, 1].min() - pad_m, T[:, 1].max() + pad_m
+    span_x, span_y = max(xmax - xmin, 1e-6), max(ymax - ymin, 1e-6)
+    s = min(w / span_x, h / span_y)                   # true aspect (no lateral exaggeration)
+    cx, cy = 0.5 * (xmin + xmax), 0.5 * (ymin + ymax)
+
+    def tf(p):                                        # world (x,y) -> panel pixels
+        px = x0 + w / 2 + (p[0] - cx) * s
+        py = y0 + h / 2 - (p[1] - cy) * s             # flip so +y is up on screen
+        return int(round(px)), int(round(py))
+
+    cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), (24, 24, 24), -1)
+    cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), (90, 90, 90), 1)
+    cv2.putText(frame, "TRACKWAY (top-down)", (x0 + 6, y0 - 6), font, 0.45, (200, 200, 200), 1)
+
+    # midline of the trackway, for lateral reference
+    ml_a, ml_b = tf((xmin, 0.0)), tf((xmax, 0.0))
+    cv2.line(frame, ml_a, ml_b, (60, 60, 60), 1)
+
+    r_t = max(int(0.22 * s), 4)                       # ~22 cm print, in pixels
+
+    # target prints
+    for i in range(n_prints):
+        side_col = L_col if (i + 1) % 2 == 1 else R_col
+        cv2.circle(frame, tf(T[i]), r_t, side_col, 1)
+
+    landings = _touchdowns(env)
+    used = set()
+    last_err = None
+
+    for side, xy in landings:
+        col = L_col if side == "Left" else R_col
+        # pair each landing with the nearest UNUSED target of the correct side
+        cand = [i for i in range(n_prints)
+                if (("Left" if (i + 1) % 2 == 1 else "Right") == side) and i not in used]
+        j = None
+        if cand:
+            d = [np.linalg.norm(T[i] - xy) for i in cand]
+            k = int(np.argmin(d))
+            if d[k] < 3.0:                            # only pair if plausibly the same print
+                j = cand[k]
+                used.add(j)
+                last_err = d[k]
+
+        if j is not None and show_error:
+            cv2.line(frame, tf(T[j]), tf(xy), (200, 200, 200), 1)
+            cv2.circle(frame, tf(T[j]), r_t, HIT, 1)  # registered target turns green
+        cv2.circle(frame, tf(xy), max(r_t - 2, 2), col, -1)   # the print actually made
+
+    # live feet
+    for side in ("Left", "Right"):
+        col = L_col if side == "Left" else R_col
+        cv2.circle(frame, tf(_foot_xy(env, side)), max(r_t - 1, 3), col, 1)
+
+    hits = len(used)
+    txt = f"prints hit {hits}/{n_prints}"
+    if last_err is not None:
+        txt += f"   last err {last_err:.2f}m"
+    cv2.putText(frame, txt, (x0 + w - 260, y0 - 6), font, 0.45, (200, 200, 200), 1)
     return frame
 
 

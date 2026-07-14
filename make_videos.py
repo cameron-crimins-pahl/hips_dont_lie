@@ -43,6 +43,7 @@ FEATURE_HELP = {
     "trackway":   "footprints light up green as the correct foot lands",
     "froude":     "speed / Froude number / WALK-RUN verdict (top-right)",
     "chronogram": "scrolling footfall gait strip (bottom)",
+    "minimap":    "top-down trackway: target prints vs prints actually made",
 }
 
 

@@ -38,7 +38,8 @@ CAMERA = "fixed_track"
 #   trackway   footprints light up on contact      (update_trackway_colors)
 #   froude     speed / Froude / WALK-RUN readout   (draw_readouts)
 #   chronogram footfall gait strip                 (draw_readouts)
-ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram")
+#   minimap    top-down trackway: target vs actual (draw_readouts)
+ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap")
 
 
 @dataclass
@@ -88,10 +89,11 @@ def render_frame(renderer, env, camera, viz):
     frame = renderer.render()
     if "hud" in feats:
         frame = add_height_overlay(frame, env, camera=camera)
-    if ("froude" in feats) or ("chronogram" in feats):
+    if feats & {"froude", "chronogram", "minimap"}:
         frame = draw_readouts(frame, env,
                               show_froude=("froude" in feats),
-                              show_chronogram=("chronogram" in feats))
+                              show_chronogram=("chronogram" in feats),
+                              show_minimap=("minimap" in feats))
     return frame
 
 
@@ -275,6 +277,7 @@ class TRexGymWrapper(gym.Env):
         if hasattr(self, "renderer"):
             self.renderer.close()
 
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Checkpoint cleanup
 # ──────────────────────────────────────────────────────────────────────────────
@@ -298,7 +301,6 @@ class CheckpointKeepN(CheckpointCallback):
                 except OSError as e:
                     print(f"[prune] failed {old}: {e}", flush=True)
         return result
-
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Periodic training-video recorder
@@ -401,8 +403,8 @@ def train_trex(resume_path=None):
     if resume_path:
         print(f"Resuming from checkpoint: {resume_path}", flush=True)
         model = SAC.load(resume_path, env=env, tensorboard_log=TENSORBOARD_LOG_DIR, print_system_info=True)
-        # buf = resume_path.replace(".zip", "").replace("_steps", "_replay_buffer") + "_steps.pkl"
-        buf = "saved_models/trex_sac_replay_buffer_35000000_steps.pkl"
+
+        buf = "saved_models/trex_sac_replay_buffer_45000000_steps.pkl"
 
         # or just hardcode: "saved_models/trex_sac_replay_buffer_35000000_steps.pkl"
         if os.path.exists(buf):
@@ -439,10 +441,8 @@ def train_trex(resume_path=None):
 
     callbacks = [
         VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
-
         EvalCallback(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
                      eval_freq=25000, deterministic=True, render=False),
-
         CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/",
                            name_prefix="trex_sac", save_replay_buffer=True),
 
@@ -455,7 +455,7 @@ def train_trex(resume_path=None):
     interrupted_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_interrupted")
     try:
         model.learn(
-            total_timesteps=45_000_000,
+            total_timesteps=55_000_000,
             callback=callbacks,
             reset_num_timesteps=not bool(resume_path),
             progress_bar=True,
