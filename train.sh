@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=trex-sac
-#SBATCH --partition=long           # up to 20 days — enough for 20M steps
-#SBATCH --time=10-00:00:00         # 10 days; adjust if needed
+#SBATCH --partition=long           # max 7 days
+#SBATCH --time=7-00:00:00         #  adjust if needed
 #SBATCH --ntasks=8                 # CPU cores for environment stepping
 #SBATCH --gres=gpu:l40s:1          # 1 L40S GPU (preferred for ML workloads)
 #SBATCH --mem=32G
@@ -28,12 +28,21 @@ echo "Started:       $(date)"
 echo "========================================"
 nvidia-smi   # confirm GPU is visible
 
+copy_results() {
+  echo "Copying results home at $(date)..."
+  mkdir -p ~/trex-project/results
+  cp -r $SCRATCH_DIR/saved_models      ~/trex-project/results/ 2>/dev/null
+  cp -r $SCRATCH_DIR/tensorboard_logs  ~/trex-project/results/ 2>/dev/null
+  cp -r $SCRATCH_DIR/training_videos   ~/trex-project/results/ 2>/dev/null
+}
+trap copy_results EXIT
+
 # ── Run training ──────────────────────────────────────────────────────────────
 uv run python test_trex_SAC.py
 
 # ── Copy outputs back to home when done (scratch is not backed up) ────────────
 echo "Training finished at $(date). Copying results home..."
-cp -r $SCRATCH_DIR/saved_models   ~/trex-project/results/
-cp -r $SCRATCH_DIR/training_videos ~/trex-project/results/
-cp -r $SCRATCH_DIR/tensorboard_logs ~/trex-project/results/
+# cp -r $SCRATCH_DIR/saved_models   ~/trex-project/results/
+# cp -r $SCRATCH_DIR/training_videos ~/trex-project/results/
+# cp -r $SCRATCH_DIR/tensorboard_logs ~/trex-project/results/
 echo "Done. Results copied to ~/trex-project/results/"
