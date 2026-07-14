@@ -80,7 +80,10 @@ def clear_trails(env):
 def _foot_xy(env, side):
     """Planar (x, y) of the middle toe body for one foot."""
     body = "toe_3_1_L" if side == "Left" else "toe_3_1_R"
-    return env.data.xpos[env.model.body(body).id][:2].copy()
+
+    p = env.data.xpos[env.model.body(body).id][:2].copy()
+    p[1] = -p[1]
+    return p
 
 
 def _touchdowns(env):
