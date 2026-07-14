@@ -499,7 +499,6 @@ class TRexEnv:
 
         head_forward_reward = 3 * max(head_align, 0.0)
 
-        fall_penalty = -10.0 if skull_pos[2] < 1.75 else 0.0
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
         neck2_pos = self.data.geom_xpos[self.model.geom("neck2").id]
