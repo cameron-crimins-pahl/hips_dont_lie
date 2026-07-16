@@ -510,20 +510,20 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        smoothness_weight  = 3
+        smoothness_weight  = 4
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*5
+        head_forward_reward += -abs(horizontal_delta)*6
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
         last_skull_z = getattr(self, "last_skull_z", skull_z)
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
-        head_forward_reward += -abs(vertical_delta)
+        head_forward_reward += -abs(vertical_delta)*3
 
         # if total_env_steps > 3000000:
             
