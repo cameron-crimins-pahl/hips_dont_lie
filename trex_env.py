@@ -533,7 +533,7 @@ class TRexEnv:
             
             # contact_reward = self._compute_contact_reward() * 8
 
-        balance_reward = self._compute_dynamic_locomotion_reward() * 4
+        balance_reward = self._compute_dynamic_locomotion_reward() * 4.5
 
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
