@@ -510,7 +510,7 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        smoothness_weight  = 3
+        smoothness_weight  = 10
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -545,7 +545,7 @@ class TRexEnv:
         #     total_reward += -10.0 * (0.3 - hip_pos[2])**2
 
         if skull_pos[2]<neck2_pos[2]:
-            total_reward += -40
+            total_reward += -20
 
         """next + points for 3 toes to contact each print
         add torso1 actuator and 1 more tail act
