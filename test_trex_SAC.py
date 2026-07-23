@@ -538,9 +538,12 @@ def train_trex(resume_path=None):
 
     callbacks = [
         VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
+        
         BestModelSaver(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
                        eval_freq=25000, deterministic=True, render=False, verbose=1),
+
         CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/",
+                           
                            name_prefix="trex_sac", save_replay_buffer=True),
         CheckpointKeepN(save_freq=max(5_000_000 // 4, 1), save_path="./saved_models/",
                 name_prefix="trex_sac", save_replay_buffer=True,
