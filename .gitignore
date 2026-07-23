@@ -1,0 +1,21 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Model artifacts
+saved_models/
+best_models/
+*.pkl
+*.zip
+
+# Logs / results
+logs/
+results/
+.DS_Store

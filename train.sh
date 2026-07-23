@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=trex-sac
-#SBATCH --partition=long           # up to 20 days — enough for 20M steps
-#SBATCH --time=10-00:00:00         # 10 days; adjust if needed
+#SBATCH --partition=long           # max 7 days
+#SBATCH --time=7-00:00:00         #  adjust if needed
 #SBATCH --ntasks=8                 # CPU cores for environment stepping
-#SBATCH --gres=gpu:l40s:1          # 1 L40S GPU (preferred for ML workloads)
+#SBATCH --gres=gpu:a30:1         # 1 A30 GPU
 #SBATCH --mem=32G
 #SBATCH --output=logs/trex-%j.out  # stdout  (%j = job ID)
 #SBATCH --error=logs/trex-%j.err   # stderr
@@ -12,11 +12,11 @@
 export MUJOCO_GL=egl
 
 # ── Point all scratch output to /scratch for faster I/O ───────────────────────
-export SCRATCH_DIR=/scratch/$USER/trex-sac-$SLURM_JOB_ID
+export SCRATCH_DIR=$HOME/scratch/trex-sac-$SLURM_JOB_ID
 mkdir -p $SCRATCH_DIR
 
 # ── Activate Python environment ───────────────────────────────────────────────
-source /software/builds/uv/env
+module load uv
 cd ~/trex-project
 
 # ── Print job info for the log ────────────────────────────────────────────────

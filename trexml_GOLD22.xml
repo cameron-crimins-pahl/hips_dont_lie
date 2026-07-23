@@ -81,11 +81,11 @@
     
     <!-- <site name="target" pos="10 0 2.1" size="0.1" rgba="1 0 0 1"/> -->
     
-    <camera name="diagonal" pos="0 -13 1.5" quat="0.707107 0.707107 0 0"/>
-    <camera name="front" pos="2.5 0 0.5" quat="0.5 0.5 0.5 0.5"/>
-    <camera name="diag_front" pos="9.5 1 2.5" quat="0.831812 0.552565 0.0290747 0.0437681"/>
+    <camera name="diagonal" pos="7 -13 1.5"    quat="0.707107 0.707107 0 0"/>
+    <camera name="front" pos="25 0 0.5"        quat="0.5 0.5 0.5 0.5"/>
+    <camera name="diag_front" pos="9.5 1 2.5"  quat="0.5 0.5 0.5 0.5"/>
     
-    <camera name="top" mode="targetbody" target="HIPS" pos="0 0 10"/>
+    <camera name="top" mode="targetbody" target="HIPS" pos="0 0 10" quat="1 0 0 0"/>
     <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/>
     
     
@@ -95,7 +95,7 @@
       <joint name="root" type="free" limited="false" actuatorfrclimited="false" frictionloss="0.1"/>
       <geom name="HIPS" type="mesh" mass="150" mesh="HIPS" pos="0 0 -3"/>
       <camera name="track" target="HIPS" pos="0 -12 3.3" quat="0.707107 0.707107 0 0"/>
-      <camera name="follow_close" target="HIPS" pos="-3 -5 2"/>
+      <camera name="follow_close" target="HIPS" pos="-3 -9 1.82" quat="0.707107 0.707107 0 0"/>
       <!-- <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/> -->
       <!-- <site name="hips_site" pos="0 0 0" size="0.01" rgba="1 0 0 0"/> -->
 
