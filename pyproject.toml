@@ -1,0 +1,16 @@
+[project]
+name = "trex-project"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "gymnasium>=1.2.3",
+    "mujoco>=3.5.0",
+    "opencv-python-headless>=4.13.0.92",
+    "rich>=14.3.3",
+    "stable-baselines3>=2.7.1",
+    "tensorboard>=2.20.0",
+    "torch>=2.10.0",
+    "tqdm>=4.67.3",
+]
