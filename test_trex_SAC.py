@@ -9,6 +9,8 @@ from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.buffers import ReplayBuffer
 from stable_baselines3.common.callbacks import BaseCallback, EvalCallback, CheckpointCallback
 
+import subprocess
+
 from dataclasses import dataclass
 
 from viz_extras import (
@@ -50,6 +52,47 @@ class RenderConfig:
     fps: int = 30
     width: int = 1920
     height: int = 1080
+
+def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models")):
+    """Extract the step count from resume_path's filename and look for a
+    replay buffer with a matching step count in the given directories.
+    Returns the buffer path if found, else None."""
+    m = re.search(r"(\d+)M", os.path.basename(resume_path))
+    if not m:
+        print(f"[resume] Could not parse step count from {resume_path}; skipping buffer match.", flush=True)
+        return None
+    step_count = int(m.group(1)) * 1_000_000
+
+    candidates = []
+    for d in search_dirs:
+        candidates += glob.glob(os.path.join(d, "*replay_buffer*.pkl"))
+
+    for c in candidates:
+        base = os.path.basename(c)
+        m2 = re.search(r"_(\d+)_steps", base)
+        if m2:
+            c_steps = int(m2.group(1))
+        else:
+            m3 = re.search(r"-(\d+)M", base)
+            if not m3:
+                continue
+            c_steps = int(m3.group(1)) * 1_000_000
+        if c_steps == step_count:
+            return c
+    return None
+
+
+def get_run_tag():
+    """Build a tag like '95529-7358fa7' from SLURM job id + short git commit."""
+    job_id = os.environ.get("SLURM_JOB_ID", "local")
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+        ).decode().strip()
+    except Exception:
+        commit = "nogit"
+    return f"{job_id}-{commit}"
 
 
 def resolve_features(tokens):
@@ -302,6 +345,57 @@ class CheckpointKeepN(CheckpointCallback):
                     print(f"[prune] failed {old}: {e}", flush=True)
         return result
 
+class BestModelSaver(EvalCallback):
+    """EvalCallback that saves a matched (.zip, _replay_buffer.pkl) pair into
+    best_model_save_path whenever eval reward improves, named like:
+        sac-<job_id>-<git_commit>-<step>M.zip
+        sac-<job_id>-<git_commit>-<step>M_replay_buffer.pkl
+    Prunes older best-pairs, keeping only the `keep_best` most recent.
+    """
+    def __init__(self, *args, run_tag=None, keep_best=3, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.run_tag = run_tag or get_run_tag()
+        self.keep_best = keep_best
+        self._last_saved_best = -np.inf
+
+    def _on_step(self) -> bool:
+        result = super()._on_step()  # runs the actual eval, updates self.best_mean_reward
+        if self.best_mean_reward > self._last_saved_best:
+            self._last_saved_best = self.best_mean_reward
+            self._save_pair()
+        return result
+
+    def _save_pair(self):
+        step_m = self.num_timesteps / 1_000_000
+        tag = f"sac-{self.run_tag}-{step_m:.0f}M"
+        zip_path = os.path.join(self.best_model_save_path, f"{tag}.zip")
+        buf_path = os.path.join(self.best_model_save_path, f"{tag}_replay_buffer.pkl")
+
+        self.model.save(zip_path)
+        self.model.save_replay_buffer(buf_path)
+        if self.verbose:
+            print(f"[best] new best reward {self.best_mean_reward:.2f} -> saved {tag}", flush=True)
+
+        self._prune_old_best()
+
+    def _prune_old_best(self):
+        pat = os.path.join(self.best_model_save_path, f"sac-{self.run_tag}-*M.zip")
+        files = sorted(
+            glob.glob(pat),
+            key=lambda p: int(re.search(r"-(\d+)M\.zip$", p).group(1)),
+        )
+        for old_zip in files[:-self.keep_best]:
+            old_tag = old_zip[:-4]  # strip ".zip"
+            old_buf = old_tag + "_replay_buffer.pkl"
+            for f in (old_zip, old_buf):
+                if os.path.exists(f):
+                    try:
+                        os.remove(f)
+                        if self.verbose:
+                            print(f"[prune-best] {os.path.basename(f)}", flush=True)
+                    except OSError as e:
+                        print(f"[prune-best] failed {f}: {e}", flush=True)
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Periodic training-video recorder
 # ──────────────────────────────────────────────────────────────────────────────
@@ -343,6 +437,9 @@ class VideoRecordingCallback(BaseCallback):
         finally:
             out.release()
             env.close()
+
+
+
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -404,12 +501,12 @@ def train_trex(resume_path=None):
         print(f"Resuming from checkpoint: {resume_path}", flush=True)
         model = SAC.load(resume_path, env=env, tensorboard_log=TENSORBOARD_LOG_DIR, print_system_info=True)
 
-        buf = "saved_models/trex_sac_replay_buffer_45000000_steps.pkl"
-
-        # or just hardcode: "saved_models/trex_sac_replay_buffer_35000000_steps.pkl"
-        if os.path.exists(buf):
+        buf = find_matching_buffer(resume_path)
+        if buf:
             model.load_replay_buffer(buf)
-            print(f"Loaded replay buffer: {model.replay_buffer.size()} transitions", flush=True)
+            print(f"Loaded matching replay buffer: {buf} ({model.replay_buffer.size()} transitions)", flush=True)
+        else:
+            print(f"No matching replay buffer found for {resume_path} -- starting with empty buffer.", flush=True)
     else:
         # ---- build & verify the mirror maps from the raw model ----
         raw_env = TRexEnv(XML_PATH)
@@ -425,7 +522,7 @@ def train_trex(resume_path=None):
             "MlpPolicy",
             env,
             learning_rate=1e-3,
-            learning_starts=25000,
+            learning_starts=2000,
             buffer_size=4_000_000,
             batch_size=256,
             tau=0.005,
@@ -441,11 +538,10 @@ def train_trex(resume_path=None):
 
     callbacks = [
         VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
-        EvalCallback(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
-                     eval_freq=25000, deterministic=True, render=False),
+        BestModelSaver(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
+                       eval_freq=25000, deterministic=True, render=False, verbose=1),
         CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/",
                            name_prefix="trex_sac", save_replay_buffer=True),
-
         CheckpointKeepN(save_freq=max(5_000_000 // 4, 1), save_path="./saved_models/",
                 name_prefix="trex_sac", save_replay_buffer=True,
                 keep_buffers=2, verbose=1)
