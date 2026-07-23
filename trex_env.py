@@ -22,7 +22,8 @@ class TRexEnv:
         self.viewer = None
         self.dist_to_footprint = 0
         self.footprint_score = 0
-        self.stance_contact_timer = {"Left": 0.0, "Right": 0.0} 
+        self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
+        self.last_dwell = {"Left": 0.0, "Right": 0.0}
         self.low_velocity_steps = 0
         self.prev_swing_xy = None
 
@@ -131,6 +132,7 @@ class TRexEnv:
 
     def reset(self):
         self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
+        self.last_dwell = {"Left": 0.0, "Right": 0.0}
         mujoco.mj_resetData(self.model, self.data)
         self.data.qvel[:] = 0.0
         mujoco.mj_forward(self.model, self.data)
@@ -313,6 +315,8 @@ class TRexEnv:
         self.steppe = footprint_names[self.index]
         swing_pos = heelL if target_side == "Left" else heelR
         stance_pos = heelR if target_side == "Left" else heelL
+        stance_side = "Right" if target_side == "Left" else "Left"
+        self.stance_contact_timer[stance_side] += self.dt * 10
         
         dist = np.linalg.norm(swing_pos - target_pos)
         self.dist_to_footprint = round(float(dist), 3)
@@ -414,7 +418,9 @@ class TRexEnv:
             self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
     
-
+            completed_dwell = self.stance_contact_timer[stance_side]
+            self.stance_contact_timer[stance_side] = 0.0
+            
             if target_side=="Left":
                 self.foot ="Right"
             else:
