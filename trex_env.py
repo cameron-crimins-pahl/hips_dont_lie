@@ -420,7 +420,14 @@ class TRexEnv:
     
             completed_dwell = self.stance_contact_timer[stance_side]
             self.stance_contact_timer[stance_side] = 0.0
-            
+
+            if self.last_dwell[target_side] > 0:
+                dwell_asym = abs(completed_dwell - self.last_dwell[target_side])
+
+            reward -= 15.0 * (dwell_asym ** 2)
+
+            self.last_dwell[stance_side] = completed_dwell
+
             if target_side=="Left":
                 self.foot ="Right"
             else:
