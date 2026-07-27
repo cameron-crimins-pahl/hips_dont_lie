@@ -8,6 +8,14 @@ import glob, re
 
 np.random.seed(42)
 
+
+def resample_path(path, n=20):
+    path = np.array(path)
+    if len(path) < 2:
+        return np.tile(path[-1] if len(path) else np.zeros(3), (n, 1))
+    idx = np.linspace(0, len(path) - 1, n)
+    return np.stack([np.interp(idx, np.arange(len(path)), path[:, d]) for d in range(3)], axis=1)
+
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
 
@@ -37,6 +45,9 @@ class TRexEnv:
         self.stride_intervals = []
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.v_filt = 0.0
+
+        self.swing_path = {"Left": [], "Right": []}
+        self.last_swing_path = {"Left": None, "Right": None}
 
 
         self._get_obs()
@@ -150,6 +161,9 @@ class TRexEnv:
         self.steppe = "footprint1"
         self.low_velocity_steps = 0
         self.foot_contact_ticker = {}
+
+        self.swing_path = {"Left": [], "Right": []}
+        self.last_swing_path = {"Left": None, "Right": None}
 
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.prev_swing_xy = None
@@ -367,17 +381,24 @@ class TRexEnv:
                 if (is_toe or is_fp):
                     contact_count += 1
         
-        # move feet contact and fp score OUT of the loop
-        # count the number of toes that contact the footprint, give bonus for each good one
-        # maybe I should make this its own function
-        # self.stance_contact_timer[target_side]
-        # {"Left": 0.0, "Right": 0.0}
-
-        # reward += 0.5 * min(self.stance_contact_timer.get(stance_side, 0), 20)
+        hip_pos_now = self.data.geom_xpos[self.model.geom("HIPS").id]
+        self.swing_path[target_side].append(swing_pos - hip_pos_now)
         
         contact_detected = contact_count > 0
 
         if contact_detected:
+            current_path = resample_path(self.swing_path[target_side])
+            other_last = self.last_swing_path["Right" if target_side == "Left" else "Left"]
+
+            if other_last is not None:
+                mirrored_other = other_last.copy()
+                mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
+                path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
+                reward -= 2.0 * path_asym  # start light, this is a new, stronger signal
+            
+            self.last_swing_path[target_side] = current_path
+            self.swing_path[target_side] = []
+
             self.feet_contact = target_pos
             self.footprint_score = target_side
 
@@ -418,7 +439,7 @@ class TRexEnv:
             self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
     
-            completed_dwell = self.stance_contact_timer[stance_side]
+            completed_dwell = min(self.stance_contact_timer[stance_side], 2.0)
             self.stance_contact_timer[stance_side] = 0.0
             dwell_asym = 0.0
 
@@ -689,3 +710,4 @@ class TRexEnv:
             return True
         
         return False
+    
