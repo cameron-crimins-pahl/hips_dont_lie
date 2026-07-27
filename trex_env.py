@@ -425,11 +425,11 @@ class TRexEnv:
             if self.last_dwell[target_side] > 0:
                 dwell_asym = abs(completed_dwell - self.last_dwell[target_side])
 
-            reward -= 15.0 * (dwell_asym ** 2)
+            reward -= 10 * (dwell_asym ** 2)
 
             TARGET_DWELL = 0.5 
             dwell_error = completed_dwell - TARGET_DWELL
-            reward -= 8.0 * (dwell_error ** 2)
+            reward -= 5.0 * (dwell_error ** 2)
 
             self.last_dwell[stance_side] = completed_dwell
 
