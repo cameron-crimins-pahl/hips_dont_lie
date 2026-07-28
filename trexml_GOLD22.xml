@@ -55,6 +55,11 @@
     <mesh name="footprint11" content_type="model/stl" file="footprint11.stl"/>
     <mesh name="footprint12" content_type="model/stl" file="footprint12.stl"/>
     <mesh name="footprint13" content_type="model/stl" file="footprint13.stl"/>
+    <mesh name="footprint14" content_type="model/stl" file="footprint14.stl"/>
+    <mesh name="footprint15" content_type="model/stl" file="footprint15.stl"/>
+    <mesh name="footprint16" content_type="model/stl" file="footprint16.stl"/>
+    <mesh name="footprint17" content_type="model/stl" file="footprint17.stl"/>
+    <mesh name="footprint18" content_type="model/stl" file="footprint18.stl"/>
 
     <mesh name="grid_marks" content_type="model/stl" file="grid_marks.stl"/>
   </asset>
@@ -74,6 +79,12 @@
     <geom name="footprint11" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint11"/>
     <geom name="footprint12" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint12"/>
     <geom name="footprint13" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint13"/>
+    <geom name="footprint14" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint14"/>
+    <geom name="footprint15" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint15"/>
+    <geom name="footprint16" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint16"/>
+    <geom name="footprint17" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint17"/>
+    <geom name="footprint18" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint18"/>
+
 
 
 
