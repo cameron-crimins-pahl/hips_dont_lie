@@ -116,6 +116,11 @@ class TRexEnv:
                 (self.data.geom_xpos[self.model.geom("footprint11").id], "Left"),
                 (self.data.geom_xpos[self.model.geom("footprint12").id], "Right"),
                 (self.data.geom_xpos[self.model.geom("footprint13").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint14").id], "Right"),
+                (self.data.geom_xpos[self.model.geom("footprint15").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint16").id], "Right"),
+                (self.data.geom_xpos[self.model.geom("footprint17").id], "Left"),
+                (self.data.geom_xpos[self.model.geom("footprint18").id], "Right"),
             ]
 
         target_pos, target_side = self.footprints[self.index]
@@ -317,10 +322,16 @@ class TRexEnv:
             (self.data.geom_xpos[self.model.geom("footprint11").id], "Left"),
             (self.data.geom_xpos[self.model.geom("footprint12").id], "Right"),
             (self.data.geom_xpos[self.model.geom("footprint13").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint14").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint15").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint16").id], "Right"),
+            (self.data.geom_xpos[self.model.geom("footprint17").id], "Left"),
+            (self.data.geom_xpos[self.model.geom("footprint18").id], "Right"),
         ]
         footprint_names = ["footprint1","footprint2","footprint3","footprint4","footprint5",
                            "footprint6","footprint7","footprint8","footprint9","footprint10",
-                           "footprint11","footprint12","footprint13"]
+                           "footprint11","footprint12","footprint13","footprint14","footprint15"
+                           ,"footprint16","footprint17","footprint18"]
 
         hip_pos = self.data.geom_xpos[self.data.geom("HIPS").id]
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
@@ -381,23 +392,23 @@ class TRexEnv:
                 if (is_toe or is_fp):
                     contact_count += 1
         
-        hip_pos_now = self.data.geom_xpos[self.model.geom("HIPS").id]
-        self.swing_path[target_side].append(swing_pos - hip_pos_now)
+        # hip_pos_now = self.data.geom_xpos[self.model.geom("HIPS").id]
+        # self.swing_path[target_side].append(swing_pos - hip_pos_now)
         
         contact_detected = contact_count > 0
 
         if contact_detected:
-            current_path = resample_path(self.swing_path[target_side])
-            other_last = self.last_swing_path["Right" if target_side == "Left" else "Left"]
+            # current_path = resample_path(self.swing_path[target_side])
+            # other_last = self.last_swing_path["Right" if target_side == "Left" else "Left"]
 
-            if other_last is not None:
-                mirrored_other = other_last.copy()
-                mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
-                path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
-                reward -= 2.0 * path_asym  # start light, this is a new, stronger signal
+            # if other_last is not None:
+            #     mirrored_other = other_last.copy()
+            #     mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
+            #     path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
+            #     reward -= 2.0 * path_asym  # start light, this is a new, stronger signal
             
-            self.last_swing_path[target_side] = current_path
-            self.swing_path[target_side] = []
+            # self.last_swing_path[target_side] = current_path
+            # self.swing_path[target_side] = []
 
             self.feet_contact = target_pos
             self.footprint_score = target_side
@@ -439,7 +450,7 @@ class TRexEnv:
             self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
     
-            completed_dwell = min(self.stance_contact_timer[stance_side], 2.0)
+            completed_dwell = self.stance_contact_timer[stance_side]
             self.stance_contact_timer[stance_side] = 0.0
             dwell_asym = 0.0
 
