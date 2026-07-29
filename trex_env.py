@@ -481,7 +481,7 @@ class TRexEnv:
 
         footprints = [
             self.data.geom_xpos[self.model.geom(f"footprint{i}").id]
-            for i in range(1, 14)
+            for i in range(1, 18)
         ]
 
         target_fp = footprints[self.index]
