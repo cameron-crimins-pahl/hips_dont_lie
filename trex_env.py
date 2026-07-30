@@ -484,6 +484,11 @@ class TRexEnv:
             for i in range(1, 18)
         ]
 
+        print("")
+        print(self.index)
+        print(footprints)
+        print(footprints[self.index-1])
+
         target_fp = footprints[self.index]
 
         dist_to_target = np.linalg.norm(com_pos[:2] - target_fp[:2])
@@ -517,11 +522,6 @@ class TRexEnv:
              "Left" if i % 2 == 1 else "Right")
             for i in range(1, 18)
         ]
-
-        print("")
-        print(self.index)
-        print(footprints)
-        print(footprints[self.index-1])
 
         target_pos, target_side = footprints[self.index]
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
