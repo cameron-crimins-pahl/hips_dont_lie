@@ -42,6 +42,32 @@ def _is_ground(name):
     return name == "floor" or name.startswith("footprint")
 
 
+def _footprint_polygon(center, radius, heading_rad=0.0):
+    """Returns an (N,2) int array tracing a simple tridactyl (3-toe) print
+    silhouette, scaled to `radius` and rotated by `heading_rad` (0 = pointing
+    toward +y in local space, matches typical direction-of-travel)."""
+    # Local-space outline: heel pad + three splayed toes, roughly to scale.
+    # Coordinates are fractions of `radius`, tip of middle toe at (0, 1.0).
+    pts = np.array([
+        [ 0.00,  1.00],   # middle toe tip
+        [ 0.18,  0.55],
+        [ 0.55,  0.35],   # right toe tip
+        [ 0.30,  0.05],
+        [ 0.45, -0.35],   # heel right edge
+        [ 0.00, -0.55],   # heel back
+        [-0.45, -0.35],   # heel left edge
+        [-0.30,  0.05],
+        [-0.55,  0.35],   # left toe tip
+        [-0.18,  0.55],
+    ], dtype=np.float64)
+
+    c, s = np.cos(heading_rad), np.sin(heading_rad)
+    R = np.array([[c, -s], [s, c]])
+    pts = (pts * radius) @ R.T
+    pts += np.asarray(center)
+    return pts.round().astype(np.int32)
+
+
 def foot_stance(env):
     """(left_down, right_down): is each foot touching the floor or any print."""
     Lg, Rg = _foot_geoms(env)
@@ -125,7 +151,7 @@ def set_vis_flags(renderer, grf=True, com=True, contacts=True, actuator=True):
 
 
 # ── trackway registration coloring (call BEFORE update_scene) ─────────────────
-def update_trackway_colors(env, n_prints=13):
+def update_trackway_colors(env, n_prints=18):
     """
     Recolor footprint geoms live:
       bright green = correct foot planted on it right now
@@ -253,7 +279,7 @@ def draw_readouts(frame, env, show_froude=True, show_chronogram=True,
     return frame
 
 
-def _targets_xy(env, n_prints=13):
+def _targets_xy(env, n_prints=18):
     """Cached (n,2) array of the target footprint geom centers."""
     if not hasattr(env, "_fp_xy"):
         env._fp_xy = np.array([
@@ -263,7 +289,7 @@ def _targets_xy(env, n_prints=13):
     return env._fp_xy
 
 
-def draw_minimap(frame, env, n_prints=13, rect=None, pad_m=1.2, show_error=True):
+def draw_minimap(frame, env, n_prints=18, rect=None, pad_m=1.2, show_error=True):
     """
     Bird's-eye trackway panel.
 
@@ -310,7 +336,9 @@ def draw_minimap(frame, env, n_prints=13, rect=None, pad_m=1.2, show_error=True)
     # target prints
     for i in range(n_prints):
         side_col = L_col if (i + 1) % 2 == 1 else R_col
-        cv2.circle(frame, tf(T[i]), r_t, side_col, 1)
+        poly = _footprint_polygon(tf(T[i]), r_t, heading_rad=0.0)  # heading=0 = pointing +y (screen up)
+        cv2.polylines(frame, [poly], isClosed=True, color=side_col, thickness=1)
+        # cv2.circle(frame, tf(T[i]), r_t, side_col, 1)
 
     landings = _touchdowns(env)
     used = set()
