@@ -123,9 +123,6 @@ class TRexEnv:
                 (self.data.geom_xpos[self.model.geom("footprint18").id], "Right"),
             ]
 
-        print(self.index)
-        print(self.footprints)
-        print(self.footprints[self.index-1])
         target_pos, target_side = self.footprints[self.index]
         
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
@@ -518,8 +515,14 @@ class TRexEnv:
         footprints = [
             (self.data.geom_xpos[self.model.geom(f"footprint{i}").id],
              "Left" if i % 2 == 1 else "Right")
-            for i in range(1, 14)
+            for i in range(1, 18)
         ]
+
+        print("")
+        print(self.index)
+        print(footprints)
+        print(footprints[self.index-1])
+
         target_pos, target_side = footprints[self.index]
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
         heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
