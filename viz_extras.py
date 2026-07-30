@@ -49,16 +49,14 @@ def _footprint_polygon(center, radius, heading_rad=0.0):
     # Local-space outline: heel pad + three splayed toes, roughly to scale.
     # Coordinates are fractions of `radius`, tip of middle toe at (0, 1.0).
     pts = np.array([
-        [ 0.00,  1.00],   # middle toe tip
-        [ 0.18,  0.55],
-        [ 0.55,  0.35],   # right toe tip
-        [ 0.30,  0.05],
-        [ 0.45, -0.35],   # heel right edge
-        [ 0.00, -0.55],   # heel back
-        [-0.45, -0.35],   # heel left edge
-        [-0.30,  0.05],
-        [-0.55,  0.35],   # left toe tip
-        [-0.18,  0.55],
+        [ 3,  0],   # MIDDLE TOE
+        [ 1,  -.3], #INTERTOE 
+        [ 2,  -1.3],   # RIGHT TOE
+        [ 0, -0.75],   # HEEL RIGHT EDGE
+        [ -.1, 0],   # HEEL
+        [0, .75],   # HEEL LEFT EDGE
+        [2,  1.5],   # LEFT TOE
+        [1,  .3], #LEFT INTERTOE
     ], dtype=np.float64)
 
     c, s = np.cos(heading_rad), np.sin(heading_rad)
