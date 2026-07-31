@@ -53,7 +53,7 @@ def _footprint_polygon(center, radius, heading_rad=0.0):
         [ 1,  -.3], #INTERTOE 
         [ 2,  -1.3],   # RIGHT TOE
         [ 0, -0.75],   # HEEL RIGHT EDGE
-        [ -.3, 0],   # HEEL
+        [ -.5, 0],   # HEEL
         [0, .75],   # HEEL LEFT EDGE
         [2,  1.5],   # LEFT TOE
         [1,  .3], #LEFT INTERTOE
