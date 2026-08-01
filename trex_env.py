@@ -443,15 +443,15 @@ class TRexEnv:
                 reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
                 self.swing_dist[target_side] = 0.0 
 
-            if self.index > 1:
-                if self.stride_intervals:
-                    reward -= 4 * abs(interval - 20)
+            # if self.index > 1:
+            #     if self.stride_intervals:
+            #         reward -= 4 * abs(interval - 20)
                 
-            self.stride_intervals.append(interval)
+            # self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
     
-            completed_dwell = self.stance_contact_timer[stance_side]
-            self.stance_contact_timer[stance_side] = 0.0
+            # completed_dwell = self.stance_contact_timer[stance_side]
+            # self.stance_contact_timer[stance_side] = 0.0
             # dwell_asym = 0.0
 
             # if self.last_dwell[target_side] > 0:
@@ -561,7 +561,7 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        smoothness_weight  = 2
+        smoothness_weight  = 1
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
