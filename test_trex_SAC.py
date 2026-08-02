@@ -498,6 +498,8 @@ def train_trex(resume_path=None):
     env = make_vec_env(make_env, n_envs=4)
 
     if resume_path:
+        print(SAVED_MODELS_DIR)
+        print(BEST_MODEL_DIR)
         print(f"Resuming from checkpoint: {resume_path}", flush=True)
         model = SAC.load(resume_path, env=env, tensorboard_log=TENSORBOARD_LOG_DIR, print_system_info=True)
 
