@@ -443,15 +443,15 @@ class TRexEnv:
                 reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
                 self.swing_dist[target_side] = 0.0 
 
-            # if self.index > 1:
-            #     if self.stride_intervals:
-            #         reward -= 4 * abs(interval - 20)
+            if self.index > 1:
+                if self.stride_intervals:
+                    reward -= 4 * abs(interval - 20)
                 
-            # self.stride_intervals.append(interval)
+            self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
     
-            # completed_dwell = self.stance_contact_timer[stance_side]
-            # self.stance_contact_timer[stance_side] = 0.0
+            completed_dwell = self.stance_contact_timer[stance_side]
+            self.stance_contact_timer[stance_side] = 0.0
             # dwell_asym = 0.0
 
             # if self.last_dwell[target_side] > 0:
