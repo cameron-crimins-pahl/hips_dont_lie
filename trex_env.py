@@ -561,7 +561,7 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        smoothness_weight  = 1
+        smoothness_weight  = 0.5
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -578,7 +578,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        contact_reward = self._compute_contact_reward_with_more_toes() * 7
 
         # else:
             
