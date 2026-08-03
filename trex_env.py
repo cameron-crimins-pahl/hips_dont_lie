@@ -561,7 +561,7 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        smoothness_weight  = 0.5
+        smoothness_weight  = 1
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -578,7 +578,7 @@ class TRexEnv:
 
         # if total_env_steps > 3000000:
             
-        contact_reward = self._compute_contact_reward_with_more_toes() * 7
+        contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
         # else:
             
@@ -650,8 +650,8 @@ class TRexEnv:
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-            # if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-            #     total_reward -= 5.0
+            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward -= 50
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 25
@@ -672,7 +672,7 @@ class TRexEnv:
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
-        if self.current_step > 70:
+        if self.current_step > 90:
             
             for i in range(self.data.ncon):
                 contact = self.data.contact[i]
