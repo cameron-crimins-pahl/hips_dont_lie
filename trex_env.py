@@ -650,8 +650,9 @@ class TRexEnv:
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
+
             if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 50
+                total_reward -= 500
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 25
@@ -672,7 +673,7 @@ class TRexEnv:
                      "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
                      "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
 
-        if self.current_step > 90:
+        if self.current_step > 70:
             
             for i in range(self.data.ncon):
                 contact = self.data.contact[i]
