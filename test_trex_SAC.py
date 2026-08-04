@@ -498,8 +498,8 @@ def train_trex(resume_path=None):
     env = make_vec_env(make_env, n_envs=4)
 
     if resume_path:
-        print(SAVED_MODELS_DIR)
-        print(BEST_MODEL_DIR)
+        # print(SAVED_MODELS_DIR)
+        # print(BEST_MODEL_DIR)
         print(f"Resuming from checkpoint: {resume_path}", flush=True)
         model = SAC.load(resume_path, env=env, tensorboard_log=TENSORBOARD_LOG_DIR, print_system_info=True)
 
@@ -574,7 +574,7 @@ def train_trex(resume_path=None):
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
     # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-114329-0110e44-38M")
+    train_trex(resume_path="best_models/sac-95529-7358fa7-35M")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \

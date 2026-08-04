@@ -651,8 +651,8 @@ class TRexEnv:
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
 
-            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-                total_reward -= 500
+            # if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+            #     total_reward -= 500
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 25
