@@ -561,7 +561,7 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        smoothness_weight  = 1
+        smoothness_weight  = 2
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
@@ -639,8 +639,8 @@ class TRexEnv:
         if torso_pos[2] < hip_pos[2]:
             total_reward += -20
 
-        if abs(torso_pos[1])>.1:
-            total_reward += -50
+        if abs(torso_pos[1])>.05:
+            total_reward += -60
 
         # if self.current_step > 70:
         #     total_reward += self.current_step
@@ -651,8 +651,8 @@ class TRexEnv:
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
 
-            # if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
-            #     total_reward -= 500
+            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+                total_reward -= 500
 
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 25
