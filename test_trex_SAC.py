@@ -495,7 +495,7 @@ def train_trex(resume_path=None):
     def make_env():
         return TRexGymWrapper(XML_PATH, curriculum_level=1)
 
-    env = make_vec_env(make_env, n_envs=6)
+    env = make_vec_env(make_env, n_envs=4)
 
     if resume_path:
         # print(SAVED_MODELS_DIR)
