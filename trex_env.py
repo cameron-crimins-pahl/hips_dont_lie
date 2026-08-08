@@ -452,18 +452,21 @@ class TRexEnv:
     
             completed_dwell = self.stance_contact_timer[stance_side]
             self.stance_contact_timer[stance_side] = 0.0
-            # dwell_asym = 0.0
 
-            # if self.last_dwell[target_side] > 0:
-            #     dwell_asym = abs(completed_dwell - self.last_dwell[target_side])
+            TARGET_DWELL = 0.6
+            TOLERANCE = 0.25
 
-            # reward -= 10 * (dwell_asym ** 2)
+            dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
+            reward += 10.0 * dwell_reward
 
-            # TARGET_DWELL = 0.5 
-            # dwell_error = completed_dwell - TARGET_DWELL
-            # reward -= 5.0 * (dwell_error ** 2)
+            if hasattr(self, "last_completed_dwell"):
 
-            # self.last_dwell[stance_side] = completed_dwell
+                dwell_jump = abs(completed_dwell - self.last_completed_dwell)
+
+                reward -= 5.0 * dwell_jump
+
+            self.last_completed_dwell = completed_dwell
+
 
             if target_side=="Left":
                 self.foot ="Right"
@@ -633,6 +636,7 @@ class TRexEnv:
             total_reward += -10
 
         # if the skull is BEHIND the first torso then minus 100
+        #  i want to try with this commented just to see what happens
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
 

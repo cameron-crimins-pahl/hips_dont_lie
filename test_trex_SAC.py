@@ -501,7 +501,7 @@ def train_trex(resume_path=None):
         # print(SAVED_MODELS_DIR)
         # print(BEST_MODEL_DIR)
         print(f"Resuming from checkpoint: {resume_path}", flush=True)
-        model = SAC.load(resume_path, env=env, tensorboard_log=TENSORBOARD_LOG_DIR, print_system_info=True)
+        model = SAC.load(resume_path, env=env, learning_rate=lr_schedule, tensorboard_log=TENSORBOARD_LOG_DIR, print_system_info=True)
 
         buf = find_matching_buffer(resume_path)
         if buf:
@@ -523,7 +523,7 @@ def train_trex(resume_path=None):
         model = SAC(
             "MlpPolicy",
             env,
-            learning_rate=1e-3,
+            learning_rate=lr_schedule,
             learning_starts=2000,
             buffer_size=4_000_000,
             batch_size=256,
@@ -533,6 +533,7 @@ def train_trex(resume_path=None):
             verbose=1,
             tensorboard_log=TENSORBOARD_LOG_DIR,
             ent_coef="auto",
+            target_entropy=-float(env.action_space.shape[0]) * 0.5,
             seed=int(os.environ.get("SEED", 0))
             # replay_buffer_class=MirrorReplayBuffer,
             # replay_buffer_kwargs=dict(mirror_maps=maps),
@@ -574,7 +575,7 @@ def train_trex(resume_path=None):
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
     # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-95529-7358fa7-35M")
+    train_trex(resume_path="best_models/sac-118564-acd1a89-44M")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \
