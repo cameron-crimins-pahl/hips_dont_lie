@@ -367,7 +367,7 @@ class BestModelSaver(EvalCallback):
 
     def _save_pair(self):
         step_m = self.num_timesteps / 1_000_000
-        tag = f"sac-{self.run_tag}-{step_m:.0f}M"
+        tag = f"sac-{self.run_tag}-{step_m:.2f}M"
         zip_path = os.path.join(self.best_model_save_path, f"{tag}.zip")
         buf_path = os.path.join(self.best_model_save_path, f"{tag}_replay_buffer.pkl")
 
@@ -575,7 +575,7 @@ def train_trex(resume_path=None):
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
     # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-95529-7358fa7-35M")
+    train_trex(resume_path="best_models/sac-120088-40d6b63-51M")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \

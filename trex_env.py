@@ -392,23 +392,23 @@ class TRexEnv:
                 if (is_toe or is_fp):
                     contact_count += 1
         
-        # hip_pos_now = self.data.geom_xpos[self.model.geom("HIPS").id]
-        # self.swing_path[target_side].append(swing_pos - hip_pos_now)
+        hip_pos_now = self.data.geom_xpos[self.model.geom("HIPS").id]
+        self.swing_path[target_side].append(swing_pos - hip_pos_now)
         
         contact_detected = contact_count > 0
 
         if contact_detected:
-            # current_path = resample_path(self.swing_path[target_side])
-            # other_last = self.last_swing_path["Right" if target_side == "Left" else "Left"]
+            current_path = resample_path(self.swing_path[target_side])
+            other_last = self.last_swing_path["Right" if target_side == "Left" else "Left"]
 
-            # if other_last is not None:
-            #     mirrored_other = other_last.copy()
-            #     mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
-            #     path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
-            #     reward -= 2.0 * path_asym  # start light, this is a new, stronger signal
+            if other_last is not None:
+                mirrored_other = other_last.copy()
+                mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
+                path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
+                reward -= 2.0 * path_asym  # start light, this is a new, stronger signal
             
-            # self.last_swing_path[target_side] = current_path
-            # self.swing_path[target_side] = []
+            self.last_swing_path[target_side] = current_path
+            self.swing_path[target_side] = []
 
             self.feet_contact = target_pos
             self.footprint_score = target_side
@@ -453,8 +453,8 @@ class TRexEnv:
             completed_dwell = self.stance_contact_timer[stance_side]
             self.stance_contact_timer[stance_side] = 0.0
 
-            TARGET_DWELL = 0.6
-            TOLERANCE = 0.25
+            TARGET_DWELL = 0.4
+            TOLERANCE = 0.1
 
             dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
             reward += 10.0 * dwell_reward
@@ -463,7 +463,7 @@ class TRexEnv:
 
                 dwell_jump = abs(completed_dwell - self.last_completed_dwell)
 
-                reward -= 5.0 * dwell_jump
+                reward -= 5 * dwell_jump
 
             self.last_completed_dwell = completed_dwell
 
