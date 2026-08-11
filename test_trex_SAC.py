@@ -367,7 +367,7 @@ class BestModelSaver(EvalCallback):
 
     def _save_pair(self):
         step_m = self.num_timesteps / 1_000_000
-        tag = f"sac-{self.run_tag}-{step_m:.2f}M"
+        tag = f"sac-{self.run_tag}-{step_m:.0f}M"
         zip_path = os.path.join(self.best_model_save_path, f"{tag}.zip")
         buf_path = os.path.join(self.best_model_save_path, f"{tag}_replay_buffer.pkl")
 
