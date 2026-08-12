@@ -41,7 +41,8 @@ CAMERA = "fixed_track"
 #   froude     speed / Froude / WALK-RUN readout   (draw_readouts)
 #   chronogram footfall gait strip                 (draw_readouts)
 #   minimap    top-down trackway: target vs actual (draw_readouts)
-ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap", "swingpath")
+#  swingpath - the visualizer for the swing path of the foot in the x/z planes
+ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap")
 
 
 @dataclass
