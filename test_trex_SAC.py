@@ -141,7 +141,7 @@ def render_frame(renderer, env, camera, viz):
         
     if "swingpath" in feats:
         from viz_extras import draw_swing_path_panel
-        panel_w = int(0.42 * frame.shape[1])
+        panel_w = int(0.22 * frame.shape[1])
         panel_h = 240
         panel_rect = (frame.shape[1] - panel_w - 20, frame.shape[0] - panel_h - 260, panel_w, panel_h)
         frame = draw_swing_path_panel(frame, env, rect=panel_rect)
@@ -583,7 +583,7 @@ def train_trex(resume_path=None):
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
     # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-manual-54M")
+    train_trex(resume_path="best_models/sac-120088-40d6b63")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \

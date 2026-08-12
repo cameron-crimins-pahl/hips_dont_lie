@@ -405,7 +405,7 @@ class TRexEnv:
                 mirrored_other = other_last.copy()
                 mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
                 path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
-                reward -= 5.0 * path_asym  # start light, this is a new, stronger signal
+                reward -= 50.0 * path_asym  # start light, this is a new, stronger signal
                 self.last_path_asym = float(path_asym)
             
             self.last_swing_path[target_side] = current_path
@@ -458,7 +458,7 @@ class TRexEnv:
             TOLERANCE = 0.05
 
             dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
-            reward += 10.0 * dwell_reward
+            reward += 15.0 * dwell_reward
 
             if hasattr(self, "last_completed_dwell"):
 
