@@ -41,7 +41,7 @@ CAMERA = "fixed_track"
 #   froude     speed / Froude / WALK-RUN readout   (draw_readouts)
 #   chronogram footfall gait strip                 (draw_readouts)
 #   minimap    top-down trackway: target vs actual (draw_readouts)
-ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap")
+ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap", "swingpath")
 
 
 @dataclass
@@ -137,6 +137,13 @@ def render_frame(renderer, env, camera, viz):
                               show_froude=("froude" in feats),
                               show_chronogram=("chronogram" in feats),
                               show_minimap=("minimap" in feats))
+        
+    if "swingpath" in feats:
+        from viz_extras import draw_swing_path_panel
+        panel_w = int(0.42 * frame.shape[1])
+        panel_h = 240
+        panel_rect = (frame.shape[1] - panel_w - 20, frame.shape[0] - panel_h - 260, panel_w, panel_h)
+        frame = draw_swing_path_panel(frame, env, rect=panel_rect)
     return frame
 
 

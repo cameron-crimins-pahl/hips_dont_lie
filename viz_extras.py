@@ -41,6 +41,89 @@ def _foot_geoms(env):
 def _is_ground(name):
     return name == "floor" or name.startswith("footprint")
 
+def draw_swing_path_panel(frame, env, rect=None):
+    """
+    Diagnostic panel: overlays each leg's most recently completed swing path
+    (resampled, hip-relative) against the MIRRORED path of the other leg's
+    most recent swing. Perfect symmetry = the two traces overlap exactly.
+
+    Requires env.swing_path / env.last_swing_path to be populated, i.e. the
+    path-mirroring tracking block in _compute_contact_reward_with_more_toes
+    must be active (uncommented).
+    """
+    swing_path = getattr(env, "swing_path", None)
+    last_swing_path = getattr(env, "last_swing_path", None)
+    if swing_path is None or last_swing_path is None:
+        return frame  # tracking not enabled -- nothing to draw
+
+    H, W = frame.shape[:2]
+    if rect is None:
+        rect = (int(W - 0.42 * W - 20), int(H - 260 - 200), int(0.42 * W), 240)
+    x0, y0, w, h = rect
+
+    font = cv2.FONT_HERSHEY_DUPLEX
+    L_col = (0, 220, 255)
+    R_col = (255, 140, 40)
+    MIR_col = (180, 180, 180)   # mirrored reference trace, drawn dashed/dim
+
+    cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), (24, 24, 24), -1)
+    cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), (90, 90, 90), 1)
+    cv2.putText(frame, "SWING PATH SYMMETRY (hip-relative, side view)",
+                (x0 + 6, y0 - 6), font, 0.45, (200, 200, 200), 1)
+
+    # Use whichever completed traces exist; skip cleanly if neither leg has
+    # finished a swing yet this episode.
+    paths_to_plot = []
+    for side, mirror_side, col in (("Left", "Right", L_col), ("Right", "Left", R_col)):
+        this_path = last_swing_path.get(side)
+        other_path = last_swing_path.get(mirror_side)
+        if this_path is None:
+            continue
+        paths_to_plot.append((side, this_path, col))
+        if other_path is not None:
+            mirrored = other_path.copy()
+            mirrored[:, 1] *= -1
+            paths_to_plot.append((f"{mirror_side} (mirrored)", mirrored, MIR_col))
+
+    if not paths_to_plot:
+        cv2.putText(frame, "no completed swings yet this episode",
+                    (x0 + 6, y0 + h // 2), font, 0.5, (150, 150, 150), 1)
+        return frame
+
+    # Fit all plotted points into the panel using x (forward) and z (height) --
+    # a side-view profile is usually the most diagnostic for a limp.
+    all_pts = np.concatenate([p for _, p, _ in paths_to_plot], axis=0)
+    xmin, xmax = all_pts[:, 0].min(), all_pts[:, 0].max()
+    zmin, zmax = all_pts[:, 2].min(), all_pts[:, 2].max()
+    pad = 0.05
+    span_x = max(xmax - xmin, 1e-6) * (1 + pad)
+    span_z = max(zmax - zmin, 1e-6) * (1 + pad)
+    s = min((w - 20) / span_x, (h - 40) / span_z)
+    cx, cz = 0.5 * (xmin + xmax), 0.5 * (zmin + zmax)
+
+    def tf(pt):
+        px = x0 + w / 2 + (pt[0] - cx) * s
+        pz = y0 + h - 20 - (pt[2] - cz) * s
+        return int(round(px)), int(round(pz))
+
+    for label, pts, col in paths_to_plot:
+        for i in range(1, len(pts)):
+            cv2.line(frame, tf(pts[i - 1]), tf(pts[i]), col, 2)
+        cv2.circle(frame, tf(pts[-1]), 4, col, -1)  # mark plant point
+
+    # legend + live asymmetry score
+    legend_y = y0 + h - 8
+    cv2.putText(frame, "L", (x0 + 8, legend_y), font, 0.45, L_col, 1)
+    cv2.putText(frame, "R", (x0 + 28, legend_y), font, 0.45, R_col, 1)
+    cv2.putText(frame, "mirrored ref", (x0 + 48, legend_y), font, 0.45, MIR_col, 1)
+
+    score = getattr(env, "last_path_asym", None)
+    if score is not None:
+        cv2.putText(frame, f"path_asym: {score:.3f}m",
+                    (x0 + w - 180, y0 - 6), font, 0.45, (200, 200, 200), 1)
+
+    return frame
+
 
 def _footprint_polygon(center, radius, heading_rad=0.0):
     """Returns an (N,2) int array tracing a simple tridactyl (3-toe) print

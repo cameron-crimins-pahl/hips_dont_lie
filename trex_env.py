@@ -405,7 +405,8 @@ class TRexEnv:
                 mirrored_other = other_last.copy()
                 mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
                 path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
-                reward -= 10.0 * path_asym  # start light, this is a new, stronger signal
+                reward -= 15.0 * path_asym  # start light, this is a new, stronger signal
+                self.last_path_asym = float(path_asym)
             
             self.last_swing_path[target_side] = current_path
             self.swing_path[target_side] = []
