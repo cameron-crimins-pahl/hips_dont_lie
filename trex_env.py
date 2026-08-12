@@ -454,11 +454,11 @@ class TRexEnv:
             completed_dwell = self.stance_contact_timer[stance_side]
             self.stance_contact_timer[stance_side] = 0.0
 
-            TARGET_DWELL = 0.4
+            TARGET_DWELL = 0.6
             TOLERANCE = 0.05
 
             dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
-            reward += 10.0 * dwell_reward
+            reward += 15.0 * dwell_reward
 
             if hasattr(self, "last_completed_dwell"):
 
