@@ -438,9 +438,9 @@ class TRexEnv:
             self.prev_swing_xy = np.copy(swing_xy)
 
 
-            INTERVAL_PENALTY_PER_STEP = 32.0   # hard penalty, per step of mismatch
-            INTERVAL_CLOSE_BONUS = 2.0        # extra reward as the gap shrinks toward 0
-            INTERVAL_TOLERANCE = 10    
+            INTERVAL_PENALTY_PER_STEP = 132.0   # hard penalty, per step of mismatch
+            INTERVAL_CLOSE_BONUS = 25        
+            INTERVAL_TOLERANCE = 5    
 
 
             if target_side == "Left":
@@ -604,6 +604,12 @@ class TRexEnv:
         vertical_delta = skull_z - last_skull_z 
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)
+
+        torso1_y = torso_pos[1]
+        last_torso1_y = getattr(self, "last_torso1_y", torso1_y)
+        t1_horizontal_delta = torso1_y - last_torso1_y 
+        self.last_skull_y = torso1_y
+        torso1_forward_reward += -abs(t1_horizontal_delta)*5
 
         # if total_env_steps > 3000000:
             
