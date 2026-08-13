@@ -445,7 +445,7 @@ class TRexEnv:
             self.prev_swing_xy = np.copy(swing_xy)
 
 
-            INTERVAL_PENALTY_PER_STEP = 132.0   # hard penalty, per step of mismatch
+            INTERVAL_PENALTY_PER_STEP = 25.0   # hard penalty, per step of mismatch
             INTERVAL_CLOSE_BONUS = 25        
             INTERVAL_TOLERANCE = 5    
 
@@ -476,9 +476,9 @@ class TRexEnv:
                 # hard penalty: -3 points per step of mismatch, no cap
                 reward -= INTERVAL_PENALTY_PER_STEP * gap
 
-                # shaping bonus: rewards getting closer to zero, on top of the penalty
-                if gap < INTERVAL_TOLERANCE:
-                    reward += INTERVAL_CLOSE_BONUS * (INTERVAL_TOLERANCE - gap)
+                # # shaping bonus: rewards getting closer to zero, on top of the penalty
+                # if gap < INTERVAL_TOLERANCE:
+                #     reward += INTERVAL_CLOSE_BONUS * (INTERVAL_TOLERANCE - gap)
 
                 
             self.stride_intervals.append(interval)
@@ -489,9 +489,11 @@ class TRexEnv:
 
             TARGET_DWELL = 0.6
             TOLERANCE = 0.05
+            if 0.65 >= completed_dwell >=0.55:
 
-            dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
-            reward += 55.0 * dwell_reward
+                reward += 60
+            else:
+                reward += -60
 
             if hasattr(self, "last_completed_dwell"):
 
