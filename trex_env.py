@@ -48,6 +48,7 @@ class TRexEnv:
         self.stride_intervals = []
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.v_filt = 0.0
+        self.gap  =0
 
         self.swing_path = {"Left": [], "Right": []}
         self.last_swing_path = {"Left": None, "Right": None}
@@ -177,7 +178,9 @@ class TRexEnv:
         self.last_swing_path = {"Left": None, "Right": None}
 
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
+
         self.prev_swing_xy = None
+        self.gap=0
 
 
         self.last_plant_step = 0
@@ -468,6 +471,7 @@ class TRexEnv:
 
             if other_interval is not None:
                 gap = abs(interval - other_interval)
+                self.gap = gap
 
                 # hard penalty: -3 points per step of mismatch, no cap
                 reward -= INTERVAL_PENALTY_PER_STEP * gap
