@@ -271,7 +271,7 @@ def add_height_overlay(frame, env, camera=None):
     draw_row("SKULL XYZ", f"[{skull_pos[0]:.2f}, {skull_pos[1]:.2f}, {skull_pos[2]:.2f}]", 14, (200, 200, 200))
     draw_row("FOOT L/R X", f"L:{foot_L[0]:.2f} R:{foot_R[0]:.2f}", 15, (200, 200, 200))
     draw_row("HIP X", f"{hip_pos[0]:.2f}", 16, (200, 200, 200))
-    draw_row("HIP X", f"{hip_pos[0]:.2f}", 16, (200, 200, 200))
+    draw_row("SWING", f"{hip_pos[0]:.2f}", 16, (200, 200, 200))
 
     tick_scale, tick_h = 0.4, 18
 

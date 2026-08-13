@@ -59,6 +59,7 @@ class TRexEnv:
         self.last_hip_x = 0.0
         self.last_skull_y = 0.0
         self.last_torso1_y =0.0
+        self.torso1_forward_reward =0
 
         self.head_forward_vector = [0, 0, 3]
         self.max_torque = 0
@@ -612,7 +613,7 @@ class TRexEnv:
         last_torso1_y = getattr(self, "last_torso1_y", torso1_y)
         t1_horizontal_delta = torso1_y - last_torso1_y 
         self.last_torso1_y = torso1_y
-        torso1_forward_reward += -abs(t1_horizontal_delta)*5
+        self.torso1_forward_reward += -abs(t1_horizontal_delta)*5
 
         # if total_env_steps > 3000000:
             
