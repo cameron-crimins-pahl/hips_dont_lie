@@ -34,6 +34,8 @@ class TRexEnv:
         self.last_dwell = {"Left": 0.0, "Right": 0.0}
         self.low_velocity_steps = 0
         self.prev_swing_xy = None
+        self.last_interval_left = None
+        self.last_interval_right = None
 
         self.eval_mode = False       
         self.rsi_prob = 0.5          
@@ -405,7 +407,7 @@ class TRexEnv:
                 mirrored_other = other_last.copy()
                 mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
                 path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
-                reward -= 70.0 * path_asym  # start light, this is a new, stronger signal
+                reward -= 35.0 * path_asym  # start light, this is a new, stronger signal
                 self.last_path_asym = float(path_asym)
             
             self.last_swing_path[target_side] = current_path
@@ -435,9 +437,21 @@ class TRexEnv:
 
             self.prev_swing_xy = np.copy(swing_xy)
 
+
+            INTERVAL_PENALTY_PER_STEP = 32.0   # hard penalty, per step of mismatch
+            INTERVAL_CLOSE_BONUS = 2.0        # extra reward as the gap shrinks toward 0
+            INTERVAL_TOLERANCE = 10    
+
+
             if target_side == "Left":
+                other_interval = self.last_interval_right
+                self.last_interval_left = interval
                 other = "Right"
+
             else:
+
+                other_interval = self.last_interval_left
+                self.last_interval_right = interval
                 other ="Left"
 
             if self.swing_dist[other] > 0:
@@ -447,6 +461,17 @@ class TRexEnv:
             if self.index > 1:
                 if self.stride_intervals:
                     reward -= 4 * abs(interval - 20)
+
+            if other_interval is not None:
+                gap = abs(interval - other_interval)
+
+                # hard penalty: -3 points per step of mismatch, no cap
+                reward -= INTERVAL_PENALTY_PER_STEP * gap
+
+                # shaping bonus: rewards getting closer to zero, on top of the penalty
+                if gap < INTERVAL_TOLERANCE:
+                    reward += INTERVAL_CLOSE_BONUS * (INTERVAL_TOLERANCE - gap)
+
                 
             self.stride_intervals.append(interval)
             # self.stride_intervals = self.stride_intervals[-6:]   
