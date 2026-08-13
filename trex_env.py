@@ -36,6 +36,7 @@ class TRexEnv:
         self.prev_swing_xy = None
         self.last_interval_left = None
         self.last_interval_right = None
+        
 
         self.eval_mode = False       
         self.rsi_prob = 0.5          
@@ -57,6 +58,7 @@ class TRexEnv:
         self.action_size = self.model.nu
         self.last_hip_x = 0.0
         self.last_skull_y = 0.0
+        self.last_torso1_y =0.0
 
         self.head_forward_vector = [0, 0, 3]
         self.max_torque = 0
@@ -168,6 +170,7 @@ class TRexEnv:
         self.steppe = "footprint1"
         self.low_velocity_steps = 0
         self.foot_contact_ticker = {}
+        self.last_torso1_y =0
 
         self.swing_path = {"Left": [], "Right": []}
         self.last_swing_path = {"Left": None, "Right": None}
@@ -608,7 +611,7 @@ class TRexEnv:
         torso1_y = torso_pos[1]
         last_torso1_y = getattr(self, "last_torso1_y", torso1_y)
         t1_horizontal_delta = torso1_y - last_torso1_y 
-        self.last_skull_y = torso1_y
+        self.last_torso1_y = torso1_y
         torso1_forward_reward += -abs(t1_horizontal_delta)*5
 
         # if total_env_steps > 3000000:
