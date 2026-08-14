@@ -387,8 +387,6 @@ class TRexEnv:
 
             if 0.55 <= completed_dwell <= 0.65:
                 reward += 60
-            else:
-                reward -= 60
 
             if hasattr(self, "last_completed_dwell"):
                 dwell_jump = abs(completed_dwell - self.last_completed_dwell)
