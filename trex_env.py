@@ -9,13 +9,6 @@ import glob, re
 np.random.seed(42)
 
 
-def resample_path(path, n=20):
-    path = np.array(path)
-    if len(path) < 2:
-        return np.tile(path[-1] if len(path) else np.zeros(3), (n, 1))
-    idx = np.linspace(0, len(path) - 1, n)
-    return np.stack([np.interp(idx, np.arange(len(path)), path[:, d]) for d in range(3)], axis=1)
-
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
 
@@ -34,10 +27,8 @@ class TRexEnv:
         self.last_dwell = {"Left": 0.0, "Right": 0.0}
         self.low_velocity_steps = 0
         self.prev_swing_xy = None
-        self.last_interval_left = None
-        self.last_interval_right = None
-        
 
+    
         self.eval_mode = False       
         self.rsi_prob = 0.5          
         self.rsi_min_index = 3        
@@ -48,19 +39,14 @@ class TRexEnv:
         self.stride_intervals = []
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.v_filt = 0.0
-        self.gap  =0
-
-        self.swing_path = {"Left": [], "Right": []}
-        self.last_swing_path = {"Left": None, "Right": None}
-
 
         self._get_obs()
         self.observation_size = self.observation.shape[0]
         self.action_size = self.model.nu
         self.last_hip_x = 0.0
         self.last_skull_y = 0.0
-        self.last_torso1_y =0.0
-        self.torso1_forward_reward =0
+        self.last_torso1_y = 0.0
+
 
         self.head_forward_vector = [0, 0, 3]
         self.max_torque = 0
@@ -174,14 +160,10 @@ class TRexEnv:
         self.foot_contact_ticker = {}
         self.last_torso1_y =0
 
-        self.swing_path = {"Left": [], "Right": []}
-        self.last_swing_path = {"Left": None, "Right": None}
 
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
 
         self.prev_swing_xy = None
-        self.gap=0
-
 
         self.last_plant_step = 0
         self.stride_intervals =[]
@@ -318,31 +300,12 @@ class TRexEnv:
     def _compute_contact_reward_with_more_toes(self):
         reward = 0.0
         footprints = [
-            (self.data.geom_xpos[self.model.geom("footprint1").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint2").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint3").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint4").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint5").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint6").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint7").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint8").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint9").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint10").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint11").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint12").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint13").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint14").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint15").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint16").id], "Right"),
-            (self.data.geom_xpos[self.model.geom("footprint17").id], "Left"),
-            (self.data.geom_xpos[self.model.geom("footprint18").id], "Right"),
+            (self.data.geom_xpos[self.model.geom(f"footprint{i}").id],
+            "Left" if i % 2 == 1 else "Right")
+            for i in range(1, 19)
         ]
-        footprint_names = ["footprint1","footprint2","footprint3","footprint4","footprint5",
-                           "footprint6","footprint7","footprint8","footprint9","footprint10",
-                           "footprint11","footprint12","footprint13","footprint14","footprint15"
-                           ,"footprint16","footprint17","footprint18"]
+        footprint_names = [f"footprint{i}" for i in range(1, 19)]
 
-        hip_pos = self.data.geom_xpos[self.data.geom("HIPS").id]
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
         heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
         target_pos, target_side = footprints[self.index]
@@ -351,12 +314,11 @@ class TRexEnv:
         stance_pos = heelR if target_side == "Left" else heelL
         stance_side = "Right" if target_side == "Left" else "Left"
         self.stance_contact_timer[stance_side] += self.dt * 10
-        
+
         dist = np.linalg.norm(swing_pos - target_pos)
         self.dist_to_footprint = round(float(dist), 3)
 
         last_stance = self.last_foot_positions.get("Right" if target_side == "Left" else "Left")
-
         if last_stance is not None:
             pin_dist = np.linalg.norm(stance_pos - last_stance)
             reward += 5 * np.exp(-10.0 * pin_dist)
@@ -364,7 +326,7 @@ class TRexEnv:
         if hasattr(self, "last_fp_dist") and self.last_index == self.index:
             improvement = self.last_fp_dist - dist
             reward += 10.0 * max(0.0, improvement)
-        
+
         self.last_fp_dist = dist
         self.last_index = self.index
 
@@ -378,48 +340,25 @@ class TRexEnv:
         v_target = np.dot(swing_vel, vec_to_target)
         reward += 1.0 * max(0, v_target)
 
-        stance_pos = heelR if target_side == "Left" else heelL
-        dt = self.model.opt.timestep
         stance_vel = (stance_pos - getattr(self, "prev_stance_pos", stance_pos)) / dt
         self.prev_stance_pos = np.copy(stance_pos)
         stance_speed = np.linalg.norm(stance_vel)
         reward -= 0.5 * stance_speed
 
-        # contact_detected = False
         contact_count = 0
+        toe_names = self.left_toe_names if target_side == "Left" else self.right_toe_names
         for i in range(self.data.ncon):
-
             c = self.data.contact[i]
-            if "Left" in target_side:
-                is_toe = (self.data.geom(c.geom1).name in self.left_toe_names and c.geom2 == current_fp_id)
-                is_fp  = (c.geom1 == current_fp_id and self.data.geom(c.geom2).name in self.left_toe_names)
-                if (is_toe or is_fp):
-                    contact_count += 1
-            else:
-                is_toe = (self.data.geom(c.geom1).name in self.right_toe_names and c.geom2 == current_fp_id)
-                is_fp  = (c.geom1 == current_fp_id and self.data.geom(c.geom2).name in self.right_toe_names)
-                if (is_toe or is_fp):
-                    contact_count += 1
-        
-        hip_pos_now = self.data.geom_xpos[self.model.geom("HIPS").id]
-        self.swing_path[target_side].append(swing_pos - hip_pos_now)
-        
+            g1_name = self.data.geom(c.geom1).name
+            g2_name = self.data.geom(c.geom2).name
+            is_toe = (g1_name in toe_names and c.geom2 == current_fp_id)
+            is_fp = (c.geom1 == current_fp_id and g2_name in toe_names)
+            if is_toe or is_fp:
+                contact_count += 1
+
         contact_detected = contact_count > 0
 
         if contact_detected:
-            current_path = resample_path(self.swing_path[target_side])
-            other_last = self.last_swing_path["Right" if target_side == "Left" else "Left"]
-
-            if other_last is not None:
-                mirrored_other = other_last.copy()
-                mirrored_other[:, 1] *= -1  # flip y for sagittal mirror, same sign rule as build_mirror_maps
-                path_asym = np.mean(np.linalg.norm(current_path - mirrored_other, axis=1))
-                reward -= 35.0 * path_asym  # start light, this is a new, stronger signal
-                self.last_path_asym = float(path_asym)
-            
-            self.last_swing_path[target_side] = current_path
-            self.swing_path[target_side] = []
-
             self.feet_contact = target_pos
             self.footprint_score = target_side
 
@@ -435,82 +374,33 @@ class TRexEnv:
 
             interval = self.current_step - self.last_plant_step
             self.last_plant_step = self.current_step
+            self.stride_intervals.append(interval)
 
             swing_xy = swing_pos[:2]
-
             if self.prev_swing_xy is not None:
-
                 self.swing_dist[target_side] += np.linalg.norm(swing_xy - self.prev_swing_xy)
-
             self.prev_swing_xy = np.copy(swing_xy)
 
-
-            INTERVAL_PENALTY_PER_STEP = 25.0   # hard penalty, per step of mismatch
-            INTERVAL_CLOSE_BONUS = 25        
-            INTERVAL_TOLERANCE = 5    
-
-
-            if target_side == "Left":
-                other_interval = self.last_interval_right
-                self.last_interval_left = interval
-                other = "Right"
-
-            else:
-
-                other_interval = self.last_interval_left
-                self.last_interval_right = interval
-                other ="Left"
-
-            if self.swing_dist[other] > 0:
-                reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
-                self.swing_dist[target_side] = 0.0 
-
-            if self.index > 1:
-                if self.stride_intervals:
-                    reward -= 4 * abs(interval - 20)
-
-            if other_interval is not None:
-                gap = abs(interval - other_interval)
-                self.gap = gap
-
-                # hard penalty: -3 points per step of mismatch, no cap
-                reward -= INTERVAL_PENALTY_PER_STEP * gap
-
-                # # shaping bonus: rewards getting closer to zero, on top of the penalty
-                # if gap < INTERVAL_TOLERANCE:
-                #     reward += INTERVAL_CLOSE_BONUS * (INTERVAL_TOLERANCE - gap)
-
-                
-            self.stride_intervals.append(interval)
-            # self.stride_intervals = self.stride_intervals[-6:]   
-    
+            # ── hard target-window dwell reward ──
             completed_dwell = self.stance_contact_timer[stance_side]
             self.stance_contact_timer[stance_side] = 0.0
 
-            TARGET_DWELL = 0.6
-            TOLERANCE = 0.05
-            if 0.65 >= completed_dwell >=0.55:
-
+            if 0.55 <= completed_dwell <= 0.65:
                 reward += 60
             else:
-                reward += -60
+                reward -= 60
 
             if hasattr(self, "last_completed_dwell"):
-
                 dwell_jump = abs(completed_dwell - self.last_completed_dwell)
-
                 reward -= 5 * dwell_jump
-
             self.last_completed_dwell = completed_dwell
 
+            if target_side == "Left":
 
-            if target_side=="Left":
-                self.foot ="Right"
+                self.foot = "Right"  
             else:
-                self.foot="Left"
+                self.foot = "Left"
 
-            contact_detected = True
-        
         return float(reward)
     
     def _compute_dynamic_locomotion_reward(self):
@@ -600,6 +490,13 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
+        xmat = self.data.xmat[self.model.body("HIPS").id].reshape(3, 3)
+        hip_forward_vec = xmat[:, 0]
+        global_forward = np.array([1.0, 0.0, 0.0])
+        hip_align = np.dot(hip_forward_vec, global_forward)
+        hip_tilt_up = max(0.0, hip_forward_vec[2])
+        hip_forward_reward = 70 * max(hip_align, 0.0) - 5 * hip_tilt_up
+
         smoothness_weight  = 2
 
         skull_y = skull_pos[1]
@@ -607,6 +504,8 @@ class TRexEnv:
         horizontal_delta = skull_y - last_skull_y 
         self.last_skull_y = skull_y
         head_forward_reward += -abs(horizontal_delta)*5
+
+        head_forward_reward +=hip_forward_reward
 
         # if total_env_steps >3000000:
         skull_z = skull_pos[2]
@@ -619,7 +518,9 @@ class TRexEnv:
         last_torso1_y = getattr(self, "last_torso1_y", torso1_y)
         t1_horizontal_delta = torso1_y - last_torso1_y 
         self.last_torso1_y = torso1_y
-        self.torso1_forward_reward += -abs(t1_horizontal_delta)*5
+        # head_forward_reward += -abs(t1_horizontal_delta)*5
+        # self.torso1_forward_reward += -abs(t1_horizontal_delta)*5
+
 
         # if total_env_steps > 3000000:
             

@@ -271,11 +271,11 @@ def add_height_overlay(frame, env, camera=None):
     draw_row("SKULL XYZ", f"[{skull_pos[0]:.2f}, {skull_pos[1]:.2f}, {skull_pos[2]:.2f}]", 14, (200, 200, 200))
     draw_row("FOOT L/R X", f"L:{foot_L[0]:.2f} R:{foot_R[0]:.2f}", 15, (200, 200, 200))
     draw_row("HIP X", f"{hip_pos[0]:.2f}", 16, (200, 200, 200))
-    draw_row("SWING", f"{env.gap:.2f}", 17, (200, 200, 200))
+
 
     tick_scale, tick_h = 0.4, 18
 
-    y_start = 50 + 18 * line_h              
+    y_start = 50 + 17 * line_h              
 
     active = [(int(k.replace("footprint", "")), v)
               for k, v in env.foot_contact_ticker.items() if v > 0]
@@ -584,7 +584,7 @@ def train_trex(resume_path=None):
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
     # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-120088-40d6b63-51M")
+    train_trex(resume_path="best_models/sac-95529-7358fa7-35M")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \
