@@ -587,8 +587,6 @@ class TRexEnv:
         if abs(torso_pos[1])>.05:
             total_reward += -60
 
-        # if self.current_step > 70:
-        #     total_reward += self.current_step
         
         # BAD TOUCHING
         for i in range(self.data.ncon):
@@ -602,8 +600,6 @@ class TRexEnv:
             if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
                 total_reward -= 25
 
-            # if ("HIPS" in (g1, g2)) and any(x in g1+g2 for x in ["tibia","femur","floor"]):
-            #     total_reward -= 50
 
         self.bonus += total_reward
         return total_reward
