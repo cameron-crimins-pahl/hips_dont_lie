@@ -161,6 +161,7 @@ class TRexEnv:
         self.low_velocity_steps = 0
         self.foot_contact_ticker = {}
         self.last_torso1_y =0
+        self.footprint_dwell_history = {}
 
 
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
