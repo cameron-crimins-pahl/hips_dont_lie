@@ -252,7 +252,7 @@ def update_trackway_colors(env, n_prints=18):
         name = f"footprint{i}"
         gid = env.model.geom(name).id
         side = "Left" if i % 2 == 1 else "Right"
-        visited = has_ticker and env.foot_contact_ticker.get(name, 0.0) > 0
+        visited = has_ticker and env.footprint_dwell_history.get(name, 0.0) > 0
         if _foot_on_print(env, side, name):
             env.model.geom_rgba[gid] = (0.10, 1.00, 0.20, 1.0)
         elif visited:
