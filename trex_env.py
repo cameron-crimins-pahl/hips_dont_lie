@@ -405,9 +405,6 @@ class TRexEnv:
 
                 del self.last_footprint_dwell
 
-                
-            self.last_completed_dwell = completed_dwell
-
             if target_side == "Left":
 
                 self.foot = "Right"  
