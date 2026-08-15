@@ -23,10 +23,11 @@ class TRexEnv:
         self.viewer = None
         self.dist_to_footprint = 0
         self.footprint_score = 0
-        self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
-        self.last_dwell = {"Left": 0.0, "Right": 0.0}
+        # self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
+        # self.last_dwell = {"Left": 0.0, "Right": 0.0}
         self.low_velocity_steps = 0
         self.prev_swing_xy = None
+        self.footprint_contact_start = {}
 
     
         self.eval_mode = False       
@@ -244,9 +245,17 @@ class TRexEnv:
             
         for i, (_, side) in enumerate(self.footprints):
             print_name = f"footprint{i+1}"
-            if self._foot_on_print(side, print_name):
+            on_print_now = self._foot_on_print(side, print_name)
+            was_on_print = self.foot_contact_ticker.get(print_name, 0.0) > 0
+
+            if on_print_now:
                 self.foot_contact_ticker[print_name] = \
                     self.foot_contact_ticker.get(print_name, 0.0) + self.dt * 10
+            elif was_on_print:
+                # foot just lifted off -- this footprint's dwell is complete
+                self.last_footprint_dwell = self.foot_contact_ticker[print_name]
+                self.last_footprint_dwell_name = print_name
+                self.foot_contact_ticker[print_name] = 0.0
 
         reward = self._compute_reward(action)
         self.current_step += 1
@@ -310,11 +319,13 @@ class TRexEnv:
         heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
         target_pos, target_side = footprints[self.index]
         self.steppe = footprint_names[self.index]
+
         swing_pos = heelL if target_side == "Left" else heelR
         stance_pos = heelR if target_side == "Left" else heelL
         stance_side = "Right" if target_side == "Left" else "Left"
-        self.stance_contact_timer[stance_side] += self.dt * 10
 
+
+       
         dist = np.linalg.norm(swing_pos - target_pos)
         self.dist_to_footprint = round(float(dist), 3)
 
@@ -377,20 +388,24 @@ class TRexEnv:
             self.stride_intervals.append(interval)
 
             swing_xy = swing_pos[:2]
+
             if self.prev_swing_xy is not None:
+
                 self.swing_dist[target_side] += np.linalg.norm(swing_xy - self.prev_swing_xy)
+
             self.prev_swing_xy = np.copy(swing_xy)
 
-            # ── hard target-window dwell reward ──
-            completed_dwell = self.stance_contact_timer[stance_side]
-            self.stance_contact_timer[stance_side] = 0.0
+            if hasattr(self, "last_footprint_dwell") and self.last_footprint_dwell_name == self.steppe:
 
-            if 0.55 <= completed_dwell <= 0.65:
-                reward += 60
+                completed_dwell = self.last_footprint_dwell
+                if 0.45 <= completed_dwell <= 0.55:
+                    reward += 60
+                else:
+                    reward +=0
 
-            if hasattr(self, "last_completed_dwell"):
-                dwell_jump = abs(completed_dwell - self.last_completed_dwell)
-                reward -= 5 * dwell_jump
+                del self.last_footprint_dwell
+
+                
             self.last_completed_dwell = completed_dwell
 
             if target_side == "Left":
