@@ -28,6 +28,7 @@ class TRexEnv:
         self.low_velocity_steps = 0
         self.prev_swing_xy = None
         self.footprint_contact_start = {}
+        self.footprint_dwell_history = {} 
 
     
         self.eval_mode = False       
@@ -255,6 +256,7 @@ class TRexEnv:
                 # foot just lifted off -- this footprint's dwell is complete
                 self.last_footprint_dwell = self.foot_contact_ticker[print_name]
                 self.last_footprint_dwell_name = print_name
+                self.footprint_dwell_history[print_name] = self.foot_contact_ticker[print_name]
                 self.foot_contact_ticker[print_name] = 0.0
 
         reward = self._compute_reward(action)
