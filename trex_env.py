@@ -404,7 +404,7 @@ class TRexEnv:
                 if 0.45 <= completed_dwell <= 0.55:
                     reward += 60
                 else:
-                    reward += -15
+                    reward += 0
 
                 del self.last_footprint_dwell
 
