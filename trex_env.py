@@ -15,25 +15,21 @@ class TRexEnv:
         self.model = mujoco.MjModel.from_xml_path(xml_path)
         self.data = mujoco.MjData(self.model)
         self.xml_path = xml_path
-        
+
         self.step_limit = 1000
         self.current_step = 0
-        # self.
         self.render_mode = render_mode
         self.viewer = None
         self.dist_to_footprint = 0
         self.footprint_score = 0
-        # self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
-        # self.last_dwell = {"Left": 0.0, "Right": 0.0}
         self.low_velocity_steps = 0
         self.prev_swing_xy = None
         self.footprint_contact_start = {}
-        self.footprint_dwell_history = {} 
+        self.footprint_dwell_history = {}
 
-    
-        self.eval_mode = False       
-        self.rsi_prob = 0.5          
-        self.rsi_min_index = 3        
+        self.eval_mode = False
+        self.rsi_prob = 0.5
+        self.rsi_min_index = 3
         self.snapshot_pool = []
         self.snapshot_pool_max = 3000
         self._prev_index = 0
@@ -49,7 +45,6 @@ class TRexEnv:
         self.last_skull_y = 0.0
         self.last_torso1_y = 0.0
 
-
         self.head_forward_vector = [0, 0, 3]
         self.max_torque = 0
         self.bonus = 0
@@ -58,13 +53,12 @@ class TRexEnv:
         self.feet_contact = "none"
         self.skull_score = 0
         self.data.ctrl[:] = 0.0
-        
-        
+
         self.index = 0
         self.chain_score = 0.0
         self.toe_progress = {"toe_3_1_L_w": 0, "toe_3_1_R_x": 0}
         self.dt = self.model.opt.timestep
-        
+
         self.left_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe_3_1_L_z" in self.model.geom(id).name]
         self.right_toe_names = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe_3_1_R_x" in self.model.geom(id).name]
         self.toe_ids = [self.model.geom(id).name for id in range(self.model.ngeom) if "toe" in self.model.geom(id).name]
@@ -78,53 +72,36 @@ class TRexEnv:
     def _get_obs(self):
         qpos = np.copy(self.data.qpos[3:])
         qvel = np.copy(self.data.qvel)
-        
+
         step_duration = 0.8
         phase = (self.data.time % step_duration) / step_duration
-        
+
         if not hasattr(self, "skull_score"):
             self.skull_score = 0
         if not hasattr(self, "last_hip_x"):
             self.last_hip_x = 0
         if not hasattr(self, "index"):
             self.index = 0
-
         if not hasattr(self, "last_skull_y"):
             self.last_skull_y = 0.0
-            
         if not hasattr(self, "last_skull_z"):
             self.last_skull_z = 0.0
 
         if not hasattr(self, "footprints"):
             self.footprints = [
-                (self.data.geom_xpos[self.model.geom("footprint1").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint2").id], "Right"),
-                (self.data.geom_xpos[self.model.geom("footprint3").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint4").id], "Right"),
-                (self.data.geom_xpos[self.model.geom("footprint5").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint6").id], "Right"),
-                (self.data.geom_xpos[self.model.geom("footprint7").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint8").id], "Right"),
-                (self.data.geom_xpos[self.model.geom("footprint9").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint10").id], "Right"),
-                (self.data.geom_xpos[self.model.geom("footprint11").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint12").id], "Right"),
-                (self.data.geom_xpos[self.model.geom("footprint13").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint14").id], "Right"),
-                (self.data.geom_xpos[self.model.geom("footprint15").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint16").id], "Right"),
-                (self.data.geom_xpos[self.model.geom("footprint17").id], "Left"),
-                (self.data.geom_xpos[self.model.geom("footprint18").id], "Right"),
+                (self.data.geom_xpos[self.model.geom(f"footprint{i}").id],
+                 "Left" if i % 2 == 1 else "Right")
+                for i in range(1, 19)
             ]
 
         target_pos, target_side = self.footprints[self.index]
-        
+
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
         heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
-        
+
         active_foot_pos = heelL if target_side == "Left" else heelR
         foot_to_target = target_pos - active_foot_pos
-        
+
         next_idx = min(self.index + 1, len(self.footprints) - 1)
         next_target_pos, _ = self.footprints[next_idx]
         hip_to_next_target = next_target_pos - self.data.geom_xpos[self.model.geom("HIPS").id]
@@ -137,12 +114,10 @@ class TRexEnv:
             [phase],
             [self.data.qpos[2]],
         ])
-        
+
         return np.nan_to_num(self.observation, 0.0)
 
     def reset(self):
-        self.stance_contact_timer = {"Left": 0.0, "Right": 0.0}
-        self.last_dwell = {"Left": 0.0, "Right": 0.0}
         mujoco.mj_resetData(self.model, self.data)
         self.data.qvel[:] = 0.0
         mujoco.mj_forward(self.model, self.data)
@@ -160,17 +135,20 @@ class TRexEnv:
         self.steppe = "footprint1"
         self.low_velocity_steps = 0
         self.foot_contact_ticker = {}
-        self.last_torso1_y =0
         self.footprint_dwell_history = {}
-
+        self.last_torso1_y = 0.0
 
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
-
         self.prev_swing_xy = None
 
         self.last_plant_step = 0
-        self.stride_intervals =[]
+        self.stride_intervals = []
         self.v_filt = 0.0
+
+        if hasattr(self, "last_completed_dwell"):
+            del self.last_completed_dwell
+        if hasattr(self, "last_footprint_dwell"):
+            del self.last_footprint_dwell
 
         if (not self.eval_mode) and self.snapshot_pool and random.random() < self.rsi_prob:
             snap = random.choice(self.snapshot_pool)
@@ -192,7 +170,7 @@ class TRexEnv:
         self._prev_index = self.index
 
         return self._get_obs()
-    
+
     def _foot_on_print(self, side, print_name):
         foot = self.left_toe_names if side == "Left" else self.right_toe_names
         for i in range(self.data.ncon):
@@ -242,9 +220,9 @@ class TRexEnv:
             mujoco.mj_step(self.model, self.data)
             if self._is_unstable():
                 return self._get_obs(), -10.0, True, {}
-            
+
         obs = self._get_obs()
-            
+
         for i, (_, side) in enumerate(self.footprints):
             print_name = f"footprint{i+1}"
             on_print_now = self._foot_on_print(side, print_name)
@@ -254,7 +232,6 @@ class TRexEnv:
                 self.foot_contact_ticker[print_name] = \
                     self.foot_contact_ticker.get(print_name, 0.0) + self.dt * 10
             elif was_on_print:
-                # foot just lifted off -- this footprint's dwell is complete
                 self.last_footprint_dwell = self.foot_contact_ticker[print_name]
                 self.last_footprint_dwell_name = print_name
                 self.footprint_dwell_history[print_name] = self.foot_contact_ticker[print_name]
@@ -269,10 +246,10 @@ class TRexEnv:
         self._prev_index = self.index
 
         return obs, reward, self._is_done(), {}
-    
+
     def render(self):
         """
-        On ORCA  use render_mode='rgb_array' via TRexGymWrapper 
+        On ORCA  use render_mode='rgb_array' via TRexGymWrapper
         """
         if self.render_mode == 'human':
             if self.viewer is None and hasattr(mujoco, 'viewer'):
@@ -313,7 +290,7 @@ class TRexEnv:
         reward = 0.0
         footprints = [
             (self.data.geom_xpos[self.model.geom(f"footprint{i}").id],
-            "Left" if i % 2 == 1 else "Right")
+             "Left" if i % 2 == 1 else "Right")
             for i in range(1, 19)
         ]
         footprint_names = [f"footprint{i}" for i in range(1, 19)]
@@ -327,8 +304,6 @@ class TRexEnv:
         stance_pos = heelR if target_side == "Left" else heelL
         stance_side = "Right" if target_side == "Left" else "Left"
 
-
-       
         dist = np.linalg.norm(swing_pos - target_pos)
         self.dist_to_footprint = round(float(dist), 3)
 
@@ -390,32 +365,41 @@ class TRexEnv:
             self.last_plant_step = self.current_step
             self.stride_intervals.append(interval)
 
+            # ── swing-distance L/R symmetry ──
             swing_xy = swing_pos[:2]
-
             if self.prev_swing_xy is not None:
-
                 self.swing_dist[target_side] += np.linalg.norm(swing_xy - self.prev_swing_xy)
-
             self.prev_swing_xy = np.copy(swing_xy)
 
-            if hasattr(self, "last_footprint_dwell") and self.last_footprint_dwell_name == self.steppe:
+            other = "Right" if target_side == "Left" else "Left"
+            if self.swing_dist[other] > 0:
+                reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
+                self.swing_dist[target_side] = 0.0
 
+            # ── stride interval consistency ──
+            if self.index > 1 and self.stride_intervals:
+                reward -= 4 * abs(interval - 20)
+
+            # ── dwell reward, using the verified footprint ticker ──
+            if hasattr(self, "last_footprint_dwell") and self.last_footprint_dwell_name == self.steppe:
                 completed_dwell = self.last_footprint_dwell
-                if 0.45 <= completed_dwell <= 0.55:
-                    reward += 60
-                else:
-                    reward += 0
+
+                TARGET_DWELL = 0.6
+                TOLERANCE = 0.25
+                dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
+                reward += 10.0 * dwell_reward
+
+                if hasattr(self, "last_completed_dwell"):
+                    dwell_jump = abs(completed_dwell - self.last_completed_dwell)
+                    reward -= 5.0 * dwell_jump
+                self.last_completed_dwell = completed_dwell
 
                 del self.last_footprint_dwell
 
-            if target_side == "Left":
-
-                self.foot = "Right"  
-            else:
-                self.foot = "Left"
+            self.foot = "Right" if target_side == "Left" else "Left"
 
         return float(reward)
-    
+
     def _compute_dynamic_locomotion_reward(self):
         com_pos = self.data.subtree_com[0].copy()
         com_vel = self.data.cvel[self.model.body("HIPS").id][:3]
@@ -447,7 +431,7 @@ class TRexEnv:
     def _compute_stride_regularization(self, current_action):
 
         reg_reward = 0.0
-        
+
         if hasattr(self, "last_action"):
             action_diff = np.linalg.norm(current_action - self.last_action)
             reg_reward -= 0.1 * action_diff
@@ -464,7 +448,6 @@ class TRexEnv:
         heelL = self.data.geom_xpos[self.data.geom("toe_3_1_L_z").id]
         heelR = self.data.geom_xpos[self.data.geom("toe_3_1_R_x").id]
 
-       
         swing_pos = heelL if target_side == "Left" else heelR
 
         dt = self.model.opt.timestep
@@ -503,66 +486,34 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-        xmat = self.data.xmat[self.model.body("HIPS").id].reshape(3, 3)
-        hip_forward_vec = xmat[:, 0]
-        global_forward = np.array([1.0, 0.0, 0.0])
-        hip_align = np.dot(hip_forward_vec, global_forward)
-        hip_tilt_up = max(0.0, hip_forward_vec[2])
-        hip_forward_reward = 70 * max(hip_align, 0.0) - 5 * hip_tilt_up
-
-        smoothness_weight  = 2
+        smoothness_weight = 2
 
         skull_y = skull_pos[1]
         last_skull_y = getattr(self, "last_skull_y", skull_y)
-        horizontal_delta = skull_y - last_skull_y 
+        horizontal_delta = skull_y - last_skull_y
         self.last_skull_y = skull_y
-        head_forward_reward += -abs(horizontal_delta)*5
+        head_forward_reward += -abs(horizontal_delta) * 5
 
-        head_forward_reward +=hip_forward_reward
-
-        # if total_env_steps >3000000:
         skull_z = skull_pos[2]
         last_skull_z = getattr(self, "last_skull_z", skull_z)
-        vertical_delta = skull_z - last_skull_z 
+        vertical_delta = skull_z - last_skull_z
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)
 
         torso1_y = torso_pos[1]
         last_torso1_y = getattr(self, "last_torso1_y", torso1_y)
-        t1_horizontal_delta = torso1_y - last_torso1_y 
+        t1_horizontal_delta = torso1_y - last_torso1_y
         self.last_torso1_y = torso1_y
-        # head_forward_reward += -abs(t1_horizontal_delta)*5
-        # self.torso1_forward_reward += -abs(t1_horizontal_delta)*5
 
-
-        # if total_env_steps > 3000000:
-            
         contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
-        # else:
-            
-            # contact_reward = self._compute_contact_reward() * 8
-
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
-
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
-
-        # self.skull_score = balance_reward
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        # if hip_pos[2]<2:
-        #     total_reward += -10.0 * (0.3 - hip_pos[2])**2
-
-        if skull_pos[2]<neck2_pos[2]:
+        if skull_pos[2] < neck2_pos[2]:
             total_reward += -40
-
-        """next + points for 3 toes to contact each print
-        add torso1 actuator and 1 more tail act
-        then
-        adjust flex of skull joint
-        then penalize skull for left/right /up/down
-        amplify smoothness reward"""
 
         hip_x = hip_pos[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
@@ -570,51 +521,38 @@ class TRexEnv:
         self.last_hip_x = hip_x
 
         if forward_delta > 0:
-
-            total_reward += 175.0 * forward_delta   # ~3 pts/step while moving forward
-
+            total_reward += 175.0 * forward_delta
         else:
-
             total_reward += 25.0 * forward_delta
 
         self.skull_score = forward_delta
 
         if 1 > v > 0:
-
             total_reward += 75
-
         elif 1 < v < 3:
-
             total_reward += 150
-
         else:
-
             total_reward += -10
 
-        # if the skull is BEHIND the first torso then minus 100
-        #  i want to try with this commented just to see what happens
         if skull_pos[0] < torso_pos[0]:
             total_reward += -40
 
         if torso_pos[2] < hip_pos[2]:
             total_reward += -20
 
-        if abs(torso_pos[1])>.05:
+        if abs(torso_pos[1]) > .05:
             total_reward += -60
 
-        
-        # BAD TOUCHING
         for i in range(self.data.ncon):
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
 
-            if ("tail6" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+            if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 500
 
-            if ("_k" in (g1, g2)) and any(x in g1+g2 for x in ["floor"]):
+            if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 25
-
 
         self.bonus += total_reward
         return total_reward
@@ -625,35 +563,30 @@ class TRexEnv:
 
         bad_toes = ["skull", "ARMS", "HIPS"]
 
-        good_toes = ["metatarsalL_w","toe_3_1_L_w","toe_3_1_L_z","toe_2_1_L_z","toe_2_1_L_w",
-                     "toe_4_1_L_z","toe_4_1_L_w","metatarsalR_w","toe_3_1_R_w","toe_3_1_R_x",
-                     "toe_2_1_R_z","toe_2_1_R_w","toe_4_1_R_z","toe_4_1_R_w"]
+        good_toes = ["metatarsalL_w", "toe_3_1_L_w", "toe_3_1_L_z", "toe_2_1_L_z", "toe_2_1_L_w",
+                     "toe_4_1_L_z", "toe_4_1_L_w", "metatarsalR_w", "toe_3_1_R_w", "toe_3_1_R_x",
+                     "toe_2_1_R_z", "toe_2_1_R_w", "toe_4_1_R_z", "toe_4_1_R_w"]
 
         if self.current_step > 70:
-            
+
             for i in range(self.data.ncon):
                 contact = self.data.contact[i]
                 geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
                 geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
-                
+
                 if geom1_name in ["tail6"] and geom2_name == "floor":
                     return True
-                
+
                 if geom2_name in ["tail6"] and geom1_name == "floor":
                     return True
-                
+
             v = self.data.qvel[0]
 
             if v < 0.05:
-
                 self.low_velocity_steps = self.low_velocity_steps + 1
-                
                 if self.low_velocity_steps > 8:
-
                     return True
-
             else:
-
                 self.low_velocity_steps = 0
 
         for i in range(self.data.ncon):
@@ -673,9 +606,8 @@ class TRexEnv:
 
         if hip_height < 1:
             return True
-        
+
         if self.current_step >= self.step_limit:
             return True
-        
+
         return False
-    
