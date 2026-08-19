@@ -367,11 +367,15 @@ class TRexEnv:
 
             # ── swing-distance L/R symmetry ──
             swing_xy = swing_pos[:2]
+
             if self.prev_swing_xy is not None:
+
                 self.swing_dist[target_side] += np.linalg.norm(swing_xy - self.prev_swing_xy)
+
             self.prev_swing_xy = np.copy(swing_xy)
 
             other = "Right" if target_side == "Left" else "Left"
+            
             if self.swing_dist[other] > 0:
                 reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
                 self.swing_dist[target_side] = 0.0
