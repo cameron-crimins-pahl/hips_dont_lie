@@ -42,7 +42,7 @@ CAMERA = "fixed_track"
 #   chronogram footfall gait strip                 (draw_readouts)
 #   minimap    top-down trackway: target vs actual (draw_readouts)
 #  swingpath - the visualizer for the swing path of the foot in the x/z planes
-ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap")
+ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap","swingpath")
 
 
 @dataclass

@@ -308,6 +308,7 @@ class TRexEnv:
         self.dist_to_footprint = round(float(dist), 3)
 
         last_stance = self.last_foot_positions.get("Right" if target_side == "Left" else "Left")
+
         if last_stance is not None:
             pin_dist = np.linalg.norm(stance_pos - last_stance)
             reward += 5 * np.exp(-10.0 * pin_dist)
@@ -500,6 +501,11 @@ class TRexEnv:
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
+
+
+        hip_align = np.dot(head_forward_vec, global_forward)
+        hip_tilt_up = max(0.0, head_forward_vec[2])
+        head_forward_reward = 60 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
         smoothness_weight = 2
 
