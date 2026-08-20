@@ -375,27 +375,31 @@ class TRexEnv:
             self.prev_swing_xy = np.copy(swing_xy)
 
             other = "Right" if target_side == "Left" else "Left"
-            
+
             if self.swing_dist[other] > 0:
                 reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
                 self.swing_dist[target_side] = 0.0
 
-            # ── stride interval consistency ──
             if self.index > 1 and self.stride_intervals:
                 reward -= 4 * abs(interval - 20)
 
-            # ── dwell reward, using the verified footprint ticker ──
             if hasattr(self, "last_footprint_dwell") and self.last_footprint_dwell_name == self.steppe:
+
                 completed_dwell = self.last_footprint_dwell
 
-                TARGET_DWELL = 0.6
-                TOLERANCE = 0.25
-                dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
-                reward += 10.0 * dwell_reward
+                TARGET_DWELL = 0.4
+                TOLERANCE = 0.05
+
+                if 0.5 >completed_dwell >0.4:
+                
+                    reward += 50
 
                 if hasattr(self, "last_completed_dwell"):
+
                     dwell_jump = abs(completed_dwell - self.last_completed_dwell)
+                    
                     reward -= 5.0 * dwell_jump
+
                 self.last_completed_dwell = completed_dwell
 
                 del self.last_footprint_dwell
