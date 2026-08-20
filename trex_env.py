@@ -390,9 +390,16 @@ class TRexEnv:
                 TARGET_DWELL = 0.4
                 TOLERANCE = 0.05
 
-                if 0.5 >completed_dwell >0.4:
+                if 0.4 > completed_dwell >= 0.3:
                 
+                    reward += 25
+
+                if 0.5 > completed_dwell >= 0.4:
+
                     reward += 50
+
+                else:
+                    reward += -20
 
                 if hasattr(self, "last_completed_dwell"):
 
