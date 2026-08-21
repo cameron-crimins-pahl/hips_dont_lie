@@ -15,5 +15,5 @@ if __name__ == "__main__":
     print(f"Rendering from: {model_path}", flush=True)
     generate_multi_camera_videos(
         model_path,
-        viz=RenderConfig(features=resolve_features("hud,gaitstrobe"), cameras=("side","top","front","diagonal")),
+        viz=RenderConfig(features=resolve_features("hud"), cameras=("side","top","front","diagonal")),
     )
