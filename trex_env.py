@@ -372,8 +372,10 @@ class TRexEnv:
 
             this_peak = self.metatarsal_peak[target_side]
             other_peak = self.metatarsal_peak[stance_side] 
+
             fold_asym = abs(this_peak - other_peak)
-            reward -= 15.0 * fold_asym
+
+            reward -= 100.0 * fold_asym
 
             self.metatarsal_peak[target_side] = 0.0  
 
@@ -389,6 +391,7 @@ class TRexEnv:
             other = "Right" if target_side == "Left" else "Left"
 
             if self.swing_dist[other] > 0:
+
                 reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
                 self.swing_dist[target_side] = 0.0
 

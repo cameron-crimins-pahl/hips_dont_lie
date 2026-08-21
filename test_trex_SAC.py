@@ -257,9 +257,15 @@ def add_height_overlay(frame, env, camera=None):
     f_scale, f_thick, margin_x, line_h = 0.55, 1, 40, 24
 
     def draw_row(label, value, row_idx, color=(255, 255, 255)):
+        
         y = 50 + row_idx * line_h
         cv2.putText(frame, f"{label}: {value}", (margin_x + 1, y + 1), font, f_scale, (0, 0, 0), f_thick + 1)
         cv2.putText(frame, f"{label}: {value}", (margin_x, y), font, f_scale, color, f_thick)
+
+        if hasattr(env, "metatarsal_peak"):
+            draw_row("METATARSAL PEAK L", f"{env.metatarsal_peak['Left']:.4f}", 17, (200, 200, 200))
+            draw_row("METATARSAL PEAK R", f"{env.metatarsal_peak['Right']:.4f}", 18, (200, 200, 200))
+    
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("CAMERA", camera or CAMERA, 1)
