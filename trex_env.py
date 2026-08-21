@@ -26,6 +26,7 @@ class TRexEnv:
         self.prev_swing_xy = None
         self.footprint_contact_start = {}
         self.footprint_dwell_history = {}
+        self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
 
         self.eval_mode = False
         self.rsi_prob = 0.5
@@ -140,6 +141,7 @@ class TRexEnv:
 
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.prev_swing_xy = None
+        self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
 
         self.last_plant_step = 0
         self.stride_intervals = []
@@ -366,6 +368,15 @@ class TRexEnv:
             self.last_plant_step = self.current_step
             self.stride_intervals.append(interval)
 
+   
+
+            this_peak = self.metatarsal_peak[target_side]
+            other_peak = self.metatarsal_peak[stance_side] 
+            fold_asym = abs(this_peak - other_peak)
+            reward -= 15.0 * fold_asym
+
+            self.metatarsal_peak[target_side] = 0.0  
+
             # ── swing-distance L/R symmetry ──
             swing_xy = swing_pos[:2]
 
@@ -525,6 +536,18 @@ class TRexEnv:
         last_torso1_y = getattr(self, "last_torso1_y", torso1_y)
         t1_horizontal_delta = torso1_y - last_torso1_y
         self.last_torso1_y = torso1_y
+
+
+
+        metatarsalL_angle = self.data.qpos[self.model.joint("metatarsalL_joint").qposadr[0]]
+        metatarsalR_angle = self.data.qpos[self.model.joint("metatarsalR_joint").qposadr[0]]
+
+        if not hasattr(self, "metatarsal_peak"):
+            self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
+
+
+        self.metatarsal_peak["Left"] = min(self.metatarsal_peak["Left"], metatarsalL_angle)
+        self.metatarsal_peak["Right"] = min(self.metatarsal_peak["Right"], metatarsalR_angle)
 
         contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
