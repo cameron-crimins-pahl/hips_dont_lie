@@ -179,7 +179,7 @@ def _foot_on_print(env, side, print_name):
 
 def clear_trails(env):
     """Call from wrapper.reset() so the ribbon/chronogram/Froude EMA/landings restart."""
-    for a in ("_com_trail", "_gait_hist", "_fr_ema", "_landings", "_prev_stance"):
+    for a in ("_com_trail", "_gait_hist", "_fr_ema", "_landings", "_prev_stance","_strobe_frames","_strobe_counter"):
         if hasattr(env, a):
             delattr(env, a)
 
@@ -456,6 +456,21 @@ def draw_minimap(frame, env, n_prints=18, rect=None, pad_m=1.2, show_error=True)
     cv2.putText(frame, txt, (x0 + w - 260, y0 - 6), font, 0.45, (200, 200, 200), 1)
     return frame
 
+def _get_leg_chain(env, side):
+    """Returns [hip, knee, ankle, toe] world positions for one leg,
+    using joint anchors (accurate pivot points) plus the toe contact geom."""
+    prefix = "L" if side == "Left" else "R"
+    hip_joint = f"femur{prefix}_hip_joint2"
+    knee_joint = f"tibia{prefix}_knee_joint"
+    ankle_joint = f"metatarsal{prefix}_joint"
+    toe_geom = "toe_3_1_L_z" if side == "Left" else "toe_3_1_R_x"
+
+    hip = env.data.xanchor[env.model.joint(hip_joint).id].copy()
+    knee = env.data.xanchor[env.model.joint(knee_joint).id].copy()
+    ankle = env.data.xanchor[env.model.joint(ankle_joint).id].copy()
+    toe = env.data.geom_xpos[env.model.geom(toe_geom).id].copy()
+    return [hip, knee, ankle, toe]
+
 
 def _draw_chronogram(frame, env, strip_w=520, cell=2, bottom_pad=64):
     """Scrolling stance/swing bars: one row per foot along the bottom."""
@@ -485,3 +500,75 @@ def _draw_chronogram(frame, env, strip_w=520, cell=2, bottom_pad=64):
 
     nx = x_track + len(hist) * cell                  # "now" marker at the leading edge
     cv2.line(frame, (nx, y0 - 3), (nx, y0 + 2 * rh + gap + 2), (255, 255, 255), 1)
+
+
+def draw_gait_stroboscope(frame, env, rect=None, capture_every=3, max_frames=12):
+    """
+    Small stroboscopic side-view panel: overlays recent hip-knee-ankle-toe
+    stick-figure snapshots for both legs, older frames faded, newest vivid --
+    like a gymnast motion-capture diagram. Good for spotting shape/timing
+    differences between legs that a single-number metric can hide.
+    """
+    H, W = frame.shape[:2]
+    if rect is None:
+        rect = (int(0.18 * W), 70, int(0.30 * W), 150)  # compact, top-right-ish
+    x0, y0, w, h = rect
+
+    strobe = env.__dict__.setdefault("_strobe_frames", deque(maxlen=max_frames))
+    counter = env.__dict__.get("_strobe_counter", 0) + 1
+    env._strobe_counter = counter
+
+    if counter % capture_every == 0:
+        strobe.append({
+            "Left": _get_leg_chain(env, "Left"),
+            "Right": _get_leg_chain(env, "Right"),
+        })
+
+    font = cv2.FONT_HERSHEY_DUPLEX
+    bg = (24, 24, 24)
+    L_full = (0, 220, 255)
+    R_full = (255, 140, 40)
+
+    cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), bg, -1)
+    cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), (90, 90, 90), 1)
+    cv2.putText(frame, "GAIT STROBOSCOPE (side view)",
+                (x0 + 6, y0 - 6), font, 0.42, (200, 200, 200), 1)
+
+    if len(strobe) < 2:
+        return frame
+
+    all_pts = np.concatenate(
+        [chain for f in strobe for chain in (f["Left"], f["Right"])], axis=0
+    )
+    xmin, xmax = all_pts[:, 0].min(), all_pts[:, 0].max()
+    zmin, zmax = all_pts[:, 2].min(), all_pts[:, 2].max()
+    pad = 0.1
+    span_x = max(xmax - xmin, 1e-6) * (1 + pad)
+    span_z = max(zmax - zmin, 1e-6) * (1 + pad)
+    s = min((w - 20) / span_x, (h - 30) / span_z)
+    cx, cz = 0.5 * (xmin + xmax), 0.5 * (zmin + zmax)
+
+    def tf(pt):
+        px = x0 + w / 2 + (pt[0] - cx) * s
+        pz = y0 + h - 15 - (pt[2] - cz) * s
+        return int(round(px)), int(round(pz))
+
+    def fade(base, t):
+        return tuple(int(bg_c + (b_c - bg_c) * t) for bg_c, b_c in zip(bg, base))
+
+    n = len(strobe)
+    for i, snap in enumerate(strobe):
+        t = 0.2 + 0.8 * (i / max(n - 1, 1))
+        for side, base_col in (("Left", L_full), ("Right", R_full)):
+            chain = snap[side]
+            col = fade(base_col, t)
+            pts2d = [tf(p) for p in chain]
+            for j in range(len(pts2d) - 1):
+                cv2.line(frame, pts2d[j], pts2d[j + 1], col, 2 if t > 0.7 else 1)
+            for p in pts2d:
+                cv2.circle(frame, p, 2, col, -1)
+
+    cv2.putText(frame, "L", (x0 + 6, y0 + h - 4), font, 0.4, L_full, 1)
+    cv2.putText(frame, "R", (x0 + 26, y0 + h - 4), font, 0.4, R_full, 1)
+
+    return frame
