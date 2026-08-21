@@ -393,11 +393,11 @@ class TRexEnv:
 
                 if 0.4 > completed_dwell >= 0.3:
                 
-                    reward += 25
+                    reward += 250
 
-                if 0.5 > completed_dwell >= 0.4:
+                # if 0.5 > completed_dwell >= 0.4:
 
-                    reward += 50
+                #     reward += 50
 
                 else:
                     reward += -20

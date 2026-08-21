@@ -42,7 +42,7 @@ CAMERA = "fixed_track"
 #   chronogram footfall gait strip                 (draw_readouts)
 #   minimap    top-down trackway: target vs actual (draw_readouts)
 #  swingpath - the visualizer for the swing path of the foot in the x/z planes
-ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap", "gaitstrobe")
+ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap")
 
 
 @dataclass
@@ -150,8 +150,8 @@ def render_frame(renderer, env, camera, viz):
         from viz_extras import draw_gait_stroboscope
         w = int(0.15 * frame.shape[1])
         h = 120
-        strobe_rect = (frame.shape[1] - w - 20, 70, w, h)
-        frame = draw_gait_stroboscope(frame, env, rect=strobe_rect)
+        strobe_rect = (frame.shape[1] - w - 20, 100, w, h)
+        frame = draw_gait_stroboscope(frame, env, rect=strobe_rect, max_frames=4)
 
     return frame
 
