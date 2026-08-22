@@ -38,6 +38,8 @@ class TRexEnv:
         self.stride_intervals = []
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.v_filt = 0.0
+        self.last_fold_asym =0
+        self.last_fold_penalty=0
 
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -142,6 +144,8 @@ class TRexEnv:
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.prev_swing_xy = None
         self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
+        self.last_fold_penalty =0
+        self.last_fold_asym=0
 
         self.last_plant_step = 0
         self.stride_intervals = []
@@ -375,7 +379,10 @@ class TRexEnv:
 
             fold_asym = abs(this_peak - other_peak)
 
-            reward -= 100.0 * fold_asym
+            reward -= 15.0 * fold_asym
+
+            self.last_fold_asym = float(fold_asym)         
+            self.last_fold_penalty = float(15.0 * fold_asym) 
 
             self.metatarsal_peak[target_side] = 0.0  
 
