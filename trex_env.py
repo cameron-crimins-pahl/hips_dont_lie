@@ -382,7 +382,7 @@ class TRexEnv:
             reward -= 2000.0 * fold_asym
 
             self.last_fold_asym = float(fold_asym)         
-            self.last_fold_penalty = float(500.0 * fold_asym) 
+            self.last_fold_penalty = float(250 * fold_asym) 
 
             self.metatarsal_peak[target_side] = 0.0  
 
