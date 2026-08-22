@@ -257,15 +257,9 @@ def add_height_overlay(frame, env, camera=None):
     f_scale, f_thick, margin_x, line_h = 0.55, 1, 40, 24
 
     def draw_row(label, value, row_idx, color=(255, 255, 255)):
-        
         y = 50 + row_idx * line_h
         cv2.putText(frame, f"{label}: {value}", (margin_x + 1, y + 1), font, f_scale, (0, 0, 0), f_thick + 1)
         cv2.putText(frame, f"{label}: {value}", (margin_x, y), font, f_scale, color, f_thick)
-
-        if hasattr(env, "metatarsal_peak"):
-            draw_row("METATARSAL PEAK L", f"{env.metatarsal_peak['Left']:.4f}", 17, (200, 200, 200))
-            draw_row("METATARSAL PEAK R", f"{env.metatarsal_peak['Right']:.4f}", 18, (200, 200, 200))
-    
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("CAMERA", camera or CAMERA, 1)
@@ -286,10 +280,16 @@ def add_height_overlay(frame, env, camera=None):
     draw_row("FOOT L/R X", f"L:{foot_L[0]:.2f} R:{foot_R[0]:.2f}", 15, (200, 200, 200))
     draw_row("HIP X", f"{hip_pos[0]:.2f}", 16, (200, 200, 200))
 
+    if hasattr(env, "metatarsal_peak"):
+        draw_row("METATARSAL PEAK L", f"{env.metatarsal_peak['Left']:.4f}", 17, (200, 200, 200))
+        draw_row("METATARSAL PEAK R", f"{env.metatarsal_peak['Right']:.4f}", 18, (200, 200, 200))
+
+    if hasattr(env, "last_fold_asym"):
+        draw_row("METATARSAL ASYM/PENALTY", f"{env.last_fold_asym:.4f} / -{env.last_fold_penalty:.2f}", 19, (200, 200, 200))
 
     tick_scale, tick_h = 0.4, 18
 
-    y_start = 50 + 17 * line_h              
+    y_start = 50 + 20 * line_h              
 
     active = [(int(k.replace("footprint", "")), v)
               for k, v in env.footprint_dwell_history.items() if v > 0]
