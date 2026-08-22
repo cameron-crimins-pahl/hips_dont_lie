@@ -13,4 +13,4 @@ module load uv
 cd ~/trex-project
 
 uv run python make_videos.py --model best_models/sac-130514-4de47ae-52M.zip \
-    --cameras fixed_track --features hud,gaitstrobe --max-steps 500
+    --cameras fixed_track --features hud --max-steps 500
