@@ -372,19 +372,20 @@ class TRexEnv:
             self.last_plant_step = self.current_step
             self.stride_intervals.append(interval)
 
-   
-
             this_peak = self.metatarsal_peak[target_side]
-            other_peak = self.metatarsal_peak[stance_side] 
+            other_peak = self.metatarsal_peak[stance_side]
 
-            fold_asym = abs(this_peak - other_peak)
+            EPS = 1e-3  # prevents divide-by-zero and caps the penalty when both angles are tiny
+            fold_asym_raw = abs(this_peak - other_peak)
+            fold_asym = fold_asym_raw / (abs(this_peak) + abs(other_peak) + EPS)
 
-            reward -= 250.0 * fold_asym
+            FOLD_PENALTY_WEIGHT = 40.0   # start here, see tuning note below
+            reward -= FOLD_PENALTY_WEIGHT * fold_asym
 
-            self.last_fold_asym = float(fold_asym)         
-            self.last_fold_penalty = float(250 * fold_asym) 
+            self.last_fold_asym = float(fold_asym)
+            self.last_fold_penalty = float(FOLD_PENALTY_WEIGHT * fold_asym)
 
-            self.metatarsal_peak[target_side] = 0.0  
+            self.metatarsal_peak[target_side] = 0.0
 
 
             swing_xy = swing_pos[:2]
@@ -409,29 +410,27 @@ class TRexEnv:
 
                 completed_dwell = self.last_footprint_dwell
 
-                TARGET_DWELL = 0.4
-                TOLERANCE = 0.05
+                if hasattr(self, "last_footprint_dwell") and self.last_footprint_dwell_name == self.steppe:
 
-                if 0.4 > completed_dwell >= 0.3:
-                
-                    reward += 250
+                    completed_dwell = self.last_footprint_dwell
 
-                # if 0.5 > completed_dwell >= 0.4:
-
-                #     reward += 50
-
-                else:
-                    reward += -20
-
-                if hasattr(self, "last_completed_dwell"):
-
-                    dwell_jump = abs(completed_dwell - self.last_completed_dwell)
+                    TARGET_DWELL = 0.6
                     
-                    reward -= 5.0 * dwell_jump
+                    TOLERANCE = 0.25
 
-                self.last_completed_dwell = completed_dwell
+                    dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
 
-                del self.last_footprint_dwell
+                    reward += 10.0 * dwell_reward
+
+                    if hasattr(self, "last_completed_dwell"):
+
+                        dwell_jump = abs(completed_dwell - self.last_completed_dwell)
+
+                        reward -= 5.0 * dwell_jump
+
+                    self.last_completed_dwell = completed_dwell
+
+                    del self.last_footprint_dwell
 
             self.foot = "Right" if target_side == "Left" else "Left"
 
@@ -556,8 +555,10 @@ class TRexEnv:
             self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
 
 
-        self.metatarsal_peak["Left"] = min(self.metatarsal_peak["Left"], metatarsalL_angle)
-        self.metatarsal_peak["Right"] = min(self.metatarsal_peak["Right"], metatarsalR_angle)
+        if self.footprints[self.index][1] == "Left":
+            self.metatarsal_peak["Left"] = min(self.metatarsal_peak["Left"], metatarsalL_angle)
+        else:
+            self.metatarsal_peak["Right"] = min(self.metatarsal_peak["Right"], metatarsalR_angle)
 
         contact_reward = self._compute_contact_reward_with_more_toes() * 8
 
