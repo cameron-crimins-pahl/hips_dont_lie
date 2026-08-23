@@ -379,14 +379,14 @@ class TRexEnv:
 
             fold_asym = abs(this_peak - other_peak)
 
-            reward -= 2000.0 * fold_asym
+            reward -= 250.0 * fold_asym
 
             self.last_fold_asym = float(fold_asym)         
             self.last_fold_penalty = float(250 * fold_asym) 
 
             self.metatarsal_peak[target_side] = 0.0  
 
-            # ── swing-distance L/R symmetry ──
+
             swing_xy = swing_pos[:2]
 
             if self.prev_swing_xy is not None:
