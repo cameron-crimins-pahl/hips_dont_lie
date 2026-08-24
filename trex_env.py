@@ -27,6 +27,11 @@ class TRexEnv:
         self.footprint_contact_start = {}
         self.footprint_dwell_history = {}
         self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
+        self.last_this_peak = 0
+        self.last_other_peak = 0
+
+        self.last_fold_target_side = ""
+        self.last_fold_stance_side = ""
 
         self.eval_mode = False
         self.rsi_prob = 0.5
@@ -40,6 +45,7 @@ class TRexEnv:
         self.v_filt = 0.0
         self.last_fold_asym =0
         self.last_fold_penalty=0
+
 
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -375,15 +381,11 @@ class TRexEnv:
             this_peak = self.metatarsal_peak[target_side]
             other_peak = self.metatarsal_peak[stance_side]
 
-            EPS = 1e-3  # prevents divide-by-zero and caps the penalty when both angles are tiny
-            fold_asym_raw = abs(this_peak - other_peak)
-            fold_asym = fold_asym_raw / (abs(this_peak) + abs(other_peak) + EPS)
+            self.last_this_peak = this_peak
+            self.last_other_peak = other_peak
 
-            FOLD_PENALTY_WEIGHT = 40.0   # start here, see tuning note below
-            reward -= FOLD_PENALTY_WEIGHT * fold_asym
-
-            self.last_fold_asym = float(fold_asym)
-            self.last_fold_penalty = float(FOLD_PENALTY_WEIGHT * fold_asym)
+            self.last_fold_target_side = target_side
+            self.last_fold_stance_side = stance_side
 
             self.metatarsal_peak[target_side] = 0.0
 
@@ -415,7 +417,7 @@ class TRexEnv:
                     completed_dwell = self.last_footprint_dwell
 
                     TARGET_DWELL = 0.6
-                    
+
                     TOLERANCE = 0.25
 
                     dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
@@ -561,9 +563,20 @@ class TRexEnv:
             self.metatarsal_peak["Right"] = min(self.metatarsal_peak["Right"], metatarsalR_angle)
 
         contact_reward = self._compute_contact_reward_with_more_toes() * 8
-
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
+
+        if hasattr(self, "last_this_peak"):
+            EPS = 1e-3
+            fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
+                abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
+            )
+            FOLD_PENALTY_WEIGHT = 300.0  # now independent of the 8x contact scaling — tune from here
+            fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym
+            total_reward -= fold_penalty
+            self.last_fold_asym = float(fold_asym)
+            self.last_fold_penalty = float(fold_penalty)
+            del self.last_this_peak
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
