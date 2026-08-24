@@ -147,6 +147,12 @@ class TRexEnv:
         self.footprint_dwell_history = {}
         self.last_torso1_y = 0.0
 
+        self.last_this_peak = 0
+        self.last_other_peak = 0
+
+        self.last_fold_target_side = ""
+        self.last_fold_stance_side = ""
+
         self.swing_dist = {"Left": 0.0, "Right": 0.0}
         self.prev_swing_xy = None
         self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
@@ -571,14 +577,15 @@ class TRexEnv:
             fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
                 abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
             )
-            FOLD_PENALTY_WEIGHT = 300.0  # now independent of the 8x contact scaling — tune from here
+            FOLD_PENALTY_WEIGHT = 300.0  
             fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym
-            total_reward -= fold_penalty
+
             self.last_fold_asym = float(fold_asym)
             self.last_fold_penalty = float(fold_penalty)
+            
             del self.last_this_peak
 
-        total_reward = contact_reward + balance_reward + head_forward_reward
+        total_reward = contact_reward + balance_reward + head_forward_reward - fold_penalty
 
         if skull_pos[2] < neck2_pos[2]:
             total_reward += -40
