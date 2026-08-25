@@ -29,6 +29,7 @@ class TRexEnv:
         self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
         self.last_this_peak = 0
         self.last_other_peak = 0
+        self.last_completed_peak = {"Left": None, "Right": None} 
 
         self.last_fold_target_side = ""
         self.last_fold_stance_side = ""
@@ -149,6 +150,7 @@ class TRexEnv:
 
         self.last_this_peak = 0
         self.last_other_peak = 0
+        self.last_completed_peak = {"Left": None, "Right": None} 
 
         self.last_fold_target_side = ""
         self.last_fold_stance_side = ""
@@ -385,7 +387,7 @@ class TRexEnv:
             self.stride_intervals.append(interval)
 
             this_peak = self.metatarsal_peak[target_side]
-            other_peak = self.metatarsal_peak[stance_side]
+            other_peak = self.last_completed_peak[stance_side]
 
             self.last_this_peak = this_peak
             self.last_other_peak = other_peak
@@ -393,6 +395,7 @@ class TRexEnv:
             self.last_fold_target_side = target_side
             self.last_fold_stance_side = stance_side
 
+            self.last_completed_peak[target_side] = this_peak
             self.metatarsal_peak[target_side] = 0.0
 
 
@@ -572,7 +575,7 @@ class TRexEnv:
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
-        if hasattr(self, "last_this_peak"):
+        if hasattr(self, "last_this_peak") and self.last_other_peak is not None:
             EPS = 1e-3
             fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
                 abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
