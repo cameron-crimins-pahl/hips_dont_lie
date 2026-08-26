@@ -198,11 +198,11 @@
         <geom name="femurL" type="mesh" friction="1.9 0.4 0.15" mesh="femurL"/>
         <!-- <site name="femurL_hip_site" pos="-0.532 0.5 3" size="0.2"/> -->
         <body name="tibiaL">
-          <joint name="tibiaL_knee_joint" pos="-0.4 0.5 1.9" axis="0 1 0" range="0 1.57"/>
+          <joint name="tibiaL_knee_joint" pos="-0.4 0.5 1.9" axis="0 1 0" range="0.1 1.57"/>
           <geom name="tibiaL" type="mesh" friction="1.9 0.4 0.15" mesh="tibiaL"/>
           <!-- <site name="tibiaL_knee_site" pos="-0.399 0.5 1.948" size="0.2"/> -->
           <body name="metatarsalL">
-            <joint name="metatarsalL_joint" pos="-0.6 0.5 0.8" axis="0 1 0" range="-1.57 0"/>
+            <joint name="metatarsalL_joint" pos="-0.6 0.5 0.8" axis="0 1 0" range="-1 0"/>
             <geom name="metatarsalL_w" size="0.05" pos="-.55 0.5 0.1" mass="5" rgba="0 255 0 1"/>
             <geom name="metatarsalL_k" size="0.05" pos="-.7 0.5 0.77" mass="5" rgba="0 255 0 1"/>
             <geom name="metatarsalL" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalL" />
@@ -237,7 +237,7 @@
         <geom name="femurR" type="mesh" friction="1.9 0.4 0.15" mesh="femurR"/>
         <!-- <site name="femurR_hip_site" pos="-0.4454 -0.5 3" size="0.2"/> -->
         <body name="tibiaR">
-          <joint name="tibiaR_knee_joint" pos="-0.4 -0.5 1.9" axis="0 1 0" range="0.0 1.57"/>
+          <joint name="tibiaR_knee_joint" pos="-0.4 -0.5 1.9" axis="0 1 0" range="0.1 1.57"/>
           <geom name="tibiaR" type="mesh" friction="1.9 0.4 0.15" mesh="tibiaR"/>
           <!-- <site name="tibiaR_knee_site" pos="-0.385 -0.5 1.904" size="0.2"/> -->
           <body name="metatarsalR">
@@ -302,7 +302,7 @@
    <general name="femurL_hip_joint1" joint="femurL_hip_joint1" gear="4000"/>
    <general name="femurL_hip_joint2" joint="femurL_hip_joint2" gear="4000"/>
    <general name="tibiaL_knee_joint" joint="tibiaL_knee_joint" gear="4000"/>
-   <general name="metatarsalL_joint" joint="metatarsalL_joint" gear="4000" forcerange="-700 700"/>
+   <general name="metatarsalL_joint" joint="metatarsalL_joint" gear="4000" forcerange="-0.175 0.175"/>
    <general name="toe_3_1_L" joint="toe_3_1_L" gear="2000"/>
    <general name="toe_2_1_L" joint="toe_2_1_L" gear="2000"/>
    <general name="toe_4_1_L" joint="toe_4_1_L" gear="2000"/>
