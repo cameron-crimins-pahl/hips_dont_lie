@@ -241,7 +241,7 @@
           <geom name="tibiaR" type="mesh" friction="1.9 0.4 0.15" mesh="tibiaR"/>
           <!-- <site name="tibiaR_knee_site" pos="-0.385 -0.5 1.904" size="0.2"/> -->
           <body name="metatarsalR">
-            <joint name="metatarsalR_joint" pos="-0.6 -0.5 0.8" axis="0 1 0" range="-1.57 0"/>
+            <joint name="metatarsalR_joint" pos="-0.6 -0.5 0.8" axis="0 1 0" range="-1 0"/>
             <geom name="metatarsalR" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalR"/>
             <geom name="metatarsalR_w" size="0.05" pos="-.55 -0.5 0.05" mass="5" rgba="1 0 0 0.5"/>
             <geom name="metatarsalR_k" size="0.05" pos="-.72 -0.5 0.77" mass="5" rgba="1 0 0 0.5"/>
