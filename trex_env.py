@@ -617,8 +617,8 @@ class TRexEnv:
         # if skull_pos[0] < torso_pos[0]:
         #     total_reward += -40
 
-        # if torso_pos[2] < hip_pos[2]:
-        #     total_reward += -20
+        if torso_pos[2] < hip_pos[2]:
+            total_reward += -20
 
         # if abs(torso_pos[1]) > .05:
         #     total_reward += -60
