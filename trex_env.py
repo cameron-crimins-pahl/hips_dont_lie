@@ -580,7 +580,7 @@ class TRexEnv:
             fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
                 abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
             )
-            FOLD_PENALTY_WEIGHT = 100.0  
+            FOLD_PENALTY_WEIGHT = 120.0  
             fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym
 
             head_forward_reward += -fold_penalty
@@ -614,8 +614,8 @@ class TRexEnv:
         else:
             total_reward += -10
 
-        if skull_pos[0] < torso_pos[0]:
-            total_reward += -40
+        # if skull_pos[0] < torso_pos[0]:
+        #     total_reward += -40
 
         if torso_pos[2] < hip_pos[2]:
             total_reward += -20
