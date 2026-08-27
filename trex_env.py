@@ -592,8 +592,8 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        # if skull_pos[2] < neck2_pos[2]:
-        #     total_reward += -40
+        if skull_pos[2] < neck2_pos[2]:
+            total_reward += -40
 
         hip_x = hip_pos[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
