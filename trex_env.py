@@ -576,19 +576,25 @@ class TRexEnv:
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
         if hasattr(self, "last_this_peak") and self.last_other_peak is not None:
+
             EPS = 1e-3
-            fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
-                abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
-            )
-            FOLD_PENALTY_WEIGHT = 10.0  
-            fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym
+            a, b = self.last_this_peak, self.last_other_peak
+            rel_diff = abs(a - b) / (max(abs(a), abs(b)) + EPS)
 
-            head_forward_reward += -fold_penalty
 
-            self.last_fold_asym = float(fold_asym)
-            self.last_fold_penalty = float(fold_penalty)
+            # fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
+            #     abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
+            # )
+            # FOLD_PENALTY_WEIGHT = 10.0
 
-            if self.last_this_peak == self.last_other_peak:
+            # fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym
+
+            # head_forward_reward += -fold_penalty
+
+            # self.last_fold_asym = float(fold_asym)
+            # self.last_fold_penalty = float(fold_penalty)
+
+            if rel_diff <= 0.1:
                 balance_reward += 50
 
             del self.last_this_peak
