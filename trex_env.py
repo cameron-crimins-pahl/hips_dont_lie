@@ -606,6 +606,9 @@ class TRexEnv:
         if skull_pos[2] < neck2_pos[2]:
             total_reward += -40
 
+        if abs(skull_pos[1]) >.05:
+            total_reward += -40
+
         hip_x = hip_pos[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
         forward_delta = hip_x - last_hip_x
