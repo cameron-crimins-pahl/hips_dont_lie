@@ -596,6 +596,8 @@ class TRexEnv:
 
             if rel_diff <= 0.1:
                 balance_reward += 50
+            else:
+                balance_reward += -20
 
             del self.last_this_peak
 
