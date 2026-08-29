@@ -536,7 +536,7 @@ class TRexEnv:
 
         hip_align = np.dot(head_forward_vec, global_forward)
         hip_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 60 * max(hip_align, 0.0) - 5 * hip_tilt_up
+        head_forward_reward = 80 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
         smoothness_weight = 2
 
@@ -582,25 +582,25 @@ class TRexEnv:
             rel_diff = abs(a - b) / (max(abs(a), abs(b)) + EPS)
 
 
-            # fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
-            #     abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
-            # )
-            # FOLD_PENALTY_WEIGHT = 10.0
+            fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
+                abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
+            )
+            FOLD_PENALTY_WEIGHT = 100.0
 
-            # fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym
+            fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym
 
-            # head_forward_reward += -fold_penalty
+            head_forward_reward += -fold_penalty
 
-            # self.last_fold_asym = float(fold_asym)
-            # self.last_fold_penalty = float(fold_penalty)
+            self.last_fold_asym = float(fold_asym)
+            self.last_fold_penalty = float(fold_penalty)
 
-            if rel_diff <= 0.1:
-                balance_reward += 150
-                self.last_fold_penalty += 150
-            else:
+            # if rel_diff <= 0.1:
+            #     balance_reward += 150
+            #     self.last_fold_penalty += 150
+            # else:
                 
-                balance_reward += -75
-                self.last_fold_penalty += -75
+            #     balance_reward += -75
+            #     self.last_fold_penalty += -75
 
             del self.last_this_peak
 
