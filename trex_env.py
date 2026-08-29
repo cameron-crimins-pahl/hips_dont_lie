@@ -595,9 +595,12 @@ class TRexEnv:
             # self.last_fold_penalty = float(fold_penalty)
 
             if rel_diff <= 0.1:
-                balance_reward += 50
+                balance_reward += 150
+                self.last_fold_penalty += 150
             else:
-                balance_reward += -20
+                
+                balance_reward += -75
+                self.last_fold_penalty += -75
 
             del self.last_this_peak
 
