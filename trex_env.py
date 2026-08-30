@@ -536,7 +536,7 @@ class TRexEnv:
 
         hip_align = np.dot(head_forward_vec, global_forward)
         hip_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 80 * max(hip_align, 0.0) - 5 * hip_tilt_up
+        head_forward_reward += 80 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
         smoothness_weight = 2
 
