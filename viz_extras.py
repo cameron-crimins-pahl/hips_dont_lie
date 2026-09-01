@@ -41,6 +41,42 @@ def _foot_geoms(env):
 def _is_ground(name):
     return name == "floor" or name.startswith("footprint")
 
+
+def draw_hip_compass(frame, env, rect=None):
+    """
+    Top-down compass: arrow shows current hip yaw (world frame, Z dropped).
+    A persistent offset from the reference line (rather than oscillation
+    around it) suggests a structural pelvic rotation, not just gait sway.
+    """
+    H, W = frame.shape[:2]
+    if rect is None:
+        size = 110
+        rect = (W - size - 20, 20, size, size)
+    x0, y0, w, h = rect
+    cx, cy = x0 + w // 2, y0 + h // 2
+    R = min(w, h) // 2 - 8
+
+    hip_xmat = env.data.xmat[env.model.body("HIPS").id].reshape(3, 3)
+    hip_forward = hip_xmat[:, 0]
+    hip_yaw = np.arctan2(hip_forward[1], hip_forward[0])
+
+    font = cv2.FONT_HERSHEY_DUPLEX
+    cv2.circle(frame, (cx, cy), R + 8, (24, 24, 24), -1)
+    cv2.circle(frame, (cx, cy), R + 8, (90, 90, 90), 1)
+    cv2.putText(frame, "HIP YAW", (x0, y0 - 6), font, 0.4, (200, 200, 200), 1)
+
+    # dim reference line = "true forward" (world +x)
+    cv2.line(frame, (cx, cy), (int(cx + R), cy), (90, 90, 90), 1)
+
+    # live arrow
+    ax = int(cx + R * np.cos(hip_yaw))
+    ay = int(cy - R * np.sin(hip_yaw))  # screen y is flipped vs. world y
+    cv2.arrowedLine(frame, (cx, cy), (ax, ay), (0, 220, 255), 2, tipLength=0.25)
+
+    deg = np.degrees(hip_yaw) % 360
+    cv2.putText(frame, f"{deg:.1f}deg", (x0, y0 + h + 14), font, 0.4, (200, 200, 200), 1)
+    return frame
+
 def draw_swing_path_panel(frame, env, rect=None):
     """
     Diagnostic panel: overlays each leg's most recently completed swing path
@@ -511,7 +547,7 @@ def draw_gait_stroboscope(frame, env, rect=None, capture_every=3, max_frames=12)
     """
     H, W = frame.shape[:2]
     if rect is None:
-        rect = (int(0.18 * W), 70, int(0.30 * W), 150)  # compact, top-right-ish
+        rect = (int(0.18 * W), 70, int(0.30 * W), 200)  # compact, top-right-ish
     x0, y0, w, h = rect
 
     strobe = env.__dict__.setdefault("_strobe_frames", deque(maxlen=max_frames))

@@ -42,7 +42,7 @@ CAMERA = "fixed_track"
 #   chronogram footfall gait strip                 (draw_readouts)
 #   minimap    top-down trackway: target vs actual (draw_readouts)
 #  swingpath - the visualizer for the swing path of the foot in the x/z planes
-ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap")
+ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap", "hipcompass")
 
 
 @dataclass
@@ -146,6 +146,10 @@ def render_frame(renderer, env, camera, viz):
         panel_rect = (frame.shape[1] - panel_w - 20, frame.shape[0] - panel_h - 260, panel_w, panel_h)
         frame = draw_swing_path_panel(frame, env, rect=panel_rect)
 
+    if "hipcompass" in feats:
+        from viz_extras import draw_hip_compass
+        frame = draw_hip_compass(frame, env)
+
     if "gaitstrobe" in feats:
         from viz_extras import draw_gait_stroboscope
         w = int(0.15 * frame.shape[1])
@@ -242,10 +246,16 @@ def deg_to_compass(deg):
 
 
 def add_height_overlay(frame, env, camera=None):
+
     hip_pos = env.data.geom_xpos[env.model.geom("HIPS").id]
     skull_pos = env.data.geom_xpos[env.model.geom("skull").id]
     foot_L = env.data.xpos[env.model.body("toe_3_1_L").id]
     foot_R = env.data.xpos[env.model.body("toe_3_1_R").id]
+
+
+    hip_xmat = env.data.xmat[env.model.body("HIPS").id].reshape(3, 3)
+    hip_forward = hip_xmat[:, 0]
+    hip_yaw = np.arctan2(hip_forward[1], hip_forward[0])
 
     yaw_rad = np.arctan2(env.head_forward_vector[1], env.head_forward_vector[0])
     yaw_deg = np.degrees(yaw_rad) % 360
@@ -462,7 +472,22 @@ class VideoRecordingCallback(BaseCallback):
             env.close()
 
 
+class HipYawLoggingCallback(BaseCallback):
+    """Logs hip yaw (world frame, degrees) to TensorBoard every log_freq
+    steps, so pelvic rotation drift shows up as an ordinary scalar trend
+    over the whole run."""
+    def __init__(self, log_freq=5000, verbose=0):
+        super().__init__(verbose)
+        self.log_freq = log_freq
 
+    def _on_step(self) -> bool:
+        if self.num_timesteps % self.log_freq == 0:
+            raw_env = self.training_env.envs[0].unwrapped.env  # -> TRexEnv
+            hip_xmat = raw_env.data.xmat[raw_env.model.body("HIPS").id].reshape(3, 3)
+            hip_forward = hip_xmat[:, 0]
+            hip_yaw_deg = np.degrees(np.arctan2(hip_forward[1], hip_forward[0])) % 360
+            self.logger.record("custom/hip_yaw_deg", float(hip_yaw_deg))
+        return True
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -564,13 +589,14 @@ def train_trex(resume_path=None):
 
     callbacks = [
         VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
-        
-        BestModelSaver(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR,
-                       eval_freq=25000, deterministic=True, render=False, verbose=1),
 
-        CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/",
-                           
-                           name_prefix="trex_sac", save_replay_buffer=True),
+        HipYawLoggingCallback(log_freq=5000, verbose=1),
+        
+        BestModelSaver(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR, eval_freq=25000, deterministic=True, render=False, verbose=1),
+
+        CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/", name_prefix="trex_sac", save_replay_buffer=True),
+
+        
         CheckpointKeepN(save_freq=max(5_000_000 // 4, 1), save_path="./saved_models/",
                 name_prefix="trex_sac", save_replay_buffer=True,
                 keep_buffers=2, verbose=1)
