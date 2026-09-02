@@ -621,20 +621,17 @@ class TRexEnv:
         if abs(skull_pos[1]) >.05:
             total_reward += -40
 
-        if abs(torso3_pos[1])>0.5:
-            total_reward +=-50
-
-        if abs(tail1_pos[1])>0.05:
-            total_reward += -30
-
         hip_x = hip_pos[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
         forward_delta = hip_x - last_hip_x
         self.last_hip_x = hip_x
 
         if forward_delta > 0:
+            
             total_reward += 175.0 * forward_delta
+
         else:
+
             total_reward += 25.0 * forward_delta
 
         self.skull_score = forward_delta
@@ -651,12 +648,6 @@ class TRexEnv:
 
         if torso_pos[2] < hip_pos[2]:
             total_reward += -20
-
-        if abs(torso_pos[1]) > .05:
-            total_reward += -60
-
-        if abs(hip_pos[1]) > .05:
-            total_reward += -150
 
         for i in range(self.data.ncon):
             c = self.data.contact[i]
