@@ -485,7 +485,7 @@ class HipYawLoggingCallback(BaseCallback):
             raw_env = self.training_env.envs[0].unwrapped.env  # -> TRexEnv
             hip_xmat = raw_env.data.xmat[raw_env.model.body("HIPS").id].reshape(3, 3)
             hip_forward = hip_xmat[:, 0]
-            hip_yaw_deg = np.degrees(np.arctan2(hip_forward[1], hip_forward[0])) % 360
+            hip_yaw_deg = np.degrees(np.arctan2(hip_forward[1], hip_forward[0]))
             self.logger.record("custom/hip_yaw_deg", float(hip_yaw_deg))
         return True
 

@@ -526,6 +526,13 @@ class TRexEnv:
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
         neck2_pos = self.data.geom_xpos[self.model.geom("neck2").id]
 
+        torso3_pos = self.data.geom_xpos[self.model.geom("torso3").id]
+        tail1_pos = self.data.geom_xpos[self.model.geom("tail1").id]
+
+        # fore_offset = abs(torso3_pos[1] - hip_pos[1])
+        # aft_offset = abs(torso3_pos[1] - hip_pos[1])
+
+
         xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
         head_forward_vec = xmat[:, 0]
         global_forward = np.array([1.0, 0.0, 0.0])
@@ -613,6 +620,12 @@ class TRexEnv:
 
         if abs(skull_pos[1]) >.05:
             total_reward += -40
+
+        if abs(torso3_pos[1])>0.5:
+            total_reward +=-50
+
+        if abs(tail1_pos[1])>0.05:
+            total_reward += -30
 
         hip_x = hip_pos[0]
         last_hip_x = getattr(self, 'last_hip_x', hip_x)
