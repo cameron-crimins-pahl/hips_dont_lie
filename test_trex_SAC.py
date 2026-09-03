@@ -627,7 +627,7 @@ def train_trex(resume_path=None):
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
     # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-120088-40d6b63-51M")
+    train_trex(resume_path="best_models/sac-95529-7358fa7-35M")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \
