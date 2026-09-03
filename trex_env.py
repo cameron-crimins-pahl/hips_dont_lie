@@ -596,12 +596,20 @@ class TRexEnv:
             )
             FOLD_PENALTY_WEIGHT = 150.0
 
-            fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym
 
-            head_forward_reward += -fold_penalty
+            
+
+            # wherever the fold/hip-lean penalty is applied in _compute_reward():
+            progress_frac = self.index / 17.0  # 0.0 at start, 1.0 at final footprint
+            SEVERITY_GAIN = 2.0  # at full trackway progress, penalty is 3x its base strength (1 + 2.0)
+            severity_mult = 1.0 + SEVERITY_GAIN * progress_frac
+
+            fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym * severity_mult
 
             self.last_fold_asym = float(fold_asym)
             self.last_fold_penalty = float(fold_penalty)
+
+            head_forward_reward += -fold_penalty
 
             # if rel_diff <= 0.1:
             #     balance_reward += 150
@@ -627,11 +635,10 @@ class TRexEnv:
         self.last_hip_x = hip_x
 
         if forward_delta > 0:
-            
             total_reward += 175.0 * forward_delta
 
         else:
-
+            
             total_reward += 25.0 * forward_delta
 
         self.skull_score = forward_delta

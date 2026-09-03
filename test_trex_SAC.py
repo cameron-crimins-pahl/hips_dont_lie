@@ -551,6 +551,9 @@ def train_trex(resume_path=None):
         print(f"Resuming from checkpoint: {resume_path}", flush=True)
         model = SAC.load(resume_path, env=env, learning_rate=lr_schedule, tensorboard_log=TENSORBOARD_LOG_DIR, print_system_info=True)
 
+
+        
+
         buf = find_matching_buffer(resume_path)
         if buf:
             model.load_replay_buffer(buf)
