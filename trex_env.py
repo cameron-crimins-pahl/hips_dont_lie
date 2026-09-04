@@ -47,6 +47,8 @@ class TRexEnv:
         self.last_fold_asym =0
         self.last_fold_penalty=0
 
+        self.total_env_steps = 0
+        self.early_training_cutoff = 3_000_000
 
         self._get_obs()
         self.observation_size = self.observation.shape[0]
@@ -167,6 +169,7 @@ class TRexEnv:
 
         if hasattr(self, "last_completed_dwell"):
             del self.last_completed_dwell
+
         if hasattr(self, "last_footprint_dwell"):
             del self.last_footprint_dwell
 
@@ -259,6 +262,7 @@ class TRexEnv:
 
         reward = self._compute_reward(action)
         self.current_step += 1
+        self.total_env_steps += 1
 
         if (not self.eval_mode) and self.index > self._prev_index and self.index >= self.rsi_min_index:
             self._capture_snapshot()
@@ -410,38 +414,31 @@ class TRexEnv:
             other = "Right" if target_side == "Left" else "Left"
 
             if self.swing_dist[other] > 0:
-
-                reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
+                if self.total_env_steps > self.early_training_cutoff:
+                    reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
                 self.swing_dist[target_side] = 0.0
 
-            if self.index > 1 and self.stride_intervals:
+            if self.index > 1 and self.stride_intervals and self.total_env_steps > self.early_training_cutoff:
                 reward -= 4 * abs(interval - 20)
 
             if hasattr(self, "last_footprint_dwell") and self.last_footprint_dwell_name == self.steppe:
-
                 completed_dwell = self.last_footprint_dwell
 
-                if hasattr(self, "last_footprint_dwell") and self.last_footprint_dwell_name == self.steppe:
-
-                    completed_dwell = self.last_footprint_dwell
-
+                if self.total_env_steps > self.early_training_cutoff:
                     TARGET_DWELL = 0.6
-
                     TOLERANCE = 0.25
-
                     dwell_reward = np.exp(-((completed_dwell - TARGET_DWELL) ** 2) / (2 * TOLERANCE ** 2))
-
                     reward += 10.0 * dwell_reward
 
                     if hasattr(self, "last_completed_dwell"):
-
                         dwell_jump = abs(completed_dwell - self.last_completed_dwell)
-
                         reward -= 5.0 * dwell_jump
+                else:
+                    # small, unconditional dwell reward — encourages any planting at all
+                    reward += 3.0
 
-                    self.last_completed_dwell = completed_dwell
-
-                    del self.last_footprint_dwell
+                self.last_completed_dwell = completed_dwell
+                del self.last_footprint_dwell
 
             self.foot = "Right" if target_side == "Left" else "Left"
 
@@ -608,18 +605,29 @@ class TRexEnv:
 
             self.last_fold_asym = float(fold_asym)
             self.last_fold_penalty = float(fold_penalty)
+            if hasattr(self, "last_this_peak") and self.last_other_peak is not None:
 
-            head_forward_reward += -fold_penalty
+                EPS = 1e-3
+                a, b = self.last_this_peak, self.last_other_peak
+                rel_diff = abs(a - b) / (max(abs(a), abs(b)) + EPS)
 
-            # if rel_diff <= 0.1:
-            #     balance_reward += 150
-            #     self.last_fold_penalty += 150
-            # else:
-                
-            #     balance_reward += -75
-            #     self.last_fold_penalty += -75
+                fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
+                    abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
+                )
+                self.last_fold_asym = float(fold_asym)
 
-            del self.last_this_peak
+                if self.total_env_steps > self.early_training_cutoff:
+                    FOLD_PENALTY_WEIGHT = 150.0
+                    progress_frac = self.index / 17.0
+                    SEVERITY_GAIN = 2.0
+                    severity_mult = 1.0 + SEVERITY_GAIN * progress_frac
+                    fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym * severity_mult
+                    self.last_fold_penalty = float(fold_penalty)
+                    head_forward_reward += -fold_penalty
+                else:
+                    self.last_fold_penalty = 0.0
+
+                del self.last_this_peak
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
@@ -661,8 +669,8 @@ class TRexEnv:
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
 
-            if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
-                total_reward -= 500
+        if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
+            total_reward -= 500 if self.total_env_steps > self.early_training_cutoff else -25
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 25
