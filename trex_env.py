@@ -458,7 +458,7 @@ class TRexEnv:
 
         dist_to_target = np.linalg.norm(com_pos[:2] - target_fp[:2])
 
-        lead_reward = np.exp(-2.0 * dist_to_target)
+        # lead_reward = np.exp(-2.0 * dist_to_target)
 
         vec_to_target = target_fp[:2] - com_pos[:2]
 
@@ -470,7 +470,7 @@ class TRexEnv:
 
         fall_penalty = 0.0
 
-        return float(lead_reward + velocity_reward)
+        return float(velocity_reward)
 
     def _compute_stride_regularization(self, current_action):
 
@@ -530,6 +530,7 @@ class TRexEnv:
         # aft_offset = abs(torso3_pos[1] - hip_pos[1])
 
 
+
         xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
         head_forward_vec = xmat[:, 0]
         global_forward = np.array([1.0, 0.0, 0.0])
@@ -537,12 +538,14 @@ class TRexEnv:
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
-
+        # if self.total_env_steps > self.early_training_cutoff:
         hip_xmat = self.data.xmat[self.model.body("HIPS").id].reshape(3, 3)
         hip_forward_vec = hip_xmat[:, 0]
         hip_align = np.dot(hip_forward_vec, global_forward)
         hip_tilt_up = max(0.0, hip_forward_vec[2])
-        head_forward_reward += 80 * max(hip_align, 0.0) - 5 * hip_tilt_up
+
+        moving_forward = max(0.0, v) / 3.0
+        head_forward_reward += moving_forward * (80 * max(hip_align, 0.0) - 5 * hip_tilt_up)
 
         smoothness_weight = 2
 
@@ -670,11 +673,11 @@ class TRexEnv:
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
 
             if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
-                
+
                 total_reward -= 500 if self.total_env_steps > self.early_training_cutoff else -25
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
-                total_reward -= 25
+                total_reward -= 250
 
         self.bonus += total_reward
         return total_reward
