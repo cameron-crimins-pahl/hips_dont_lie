@@ -458,7 +458,7 @@ class TRexEnv:
 
         dist_to_target = np.linalg.norm(com_pos[:2] - target_fp[:2])
 
-        # lead_reward = np.exp(-2.0 * dist_to_target)
+        lead_reward = np.exp(-2.0 * dist_to_target)
 
         vec_to_target = target_fp[:2] - com_pos[:2]
 
@@ -470,7 +470,7 @@ class TRexEnv:
 
         fall_penalty = 0.0
 
-        return float(velocity_reward)
+        return float(velocity_reward + lead_reward)
 
     def _compute_stride_regularization(self, current_action):
 
@@ -677,7 +677,7 @@ class TRexEnv:
                 total_reward -= 500 if self.total_env_steps > self.early_training_cutoff else -25
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
-                total_reward -= 250
+                total_reward -= 50
 
         self.bonus += total_reward
         return total_reward
