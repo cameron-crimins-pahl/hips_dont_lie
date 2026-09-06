@@ -470,7 +470,7 @@ class TRexEnv:
 
         fall_penalty = 0.0
 
-        return float(velocity_reward + lead_reward)
+        return float(velocity_reward)
 
     def _compute_stride_regularization(self, current_action):
 
@@ -529,8 +529,6 @@ class TRexEnv:
         # fore_offset = abs(torso3_pos[1] - hip_pos[1])
         # aft_offset = abs(torso3_pos[1] - hip_pos[1])
 
-
-
         xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
         head_forward_vec = xmat[:, 0]
         global_forward = np.array([1.0, 0.0, 0.0])
@@ -545,7 +543,7 @@ class TRexEnv:
         hip_tilt_up = max(0.0, hip_forward_vec[2])
 
         moving_forward = max(0.0, v) / 3.0
-        head_forward_reward += moving_forward * (80 * max(hip_align, 0.0) - 5 * hip_tilt_up)
+        head_forward_reward += moving_forward * (60 * max(hip_align, 0.0) - 5 * hip_tilt_up)
 
         smoothness_weight = 2
 
@@ -566,18 +564,18 @@ class TRexEnv:
         t1_horizontal_delta = torso1_y - last_torso1_y
         self.last_torso1_y = torso1_y
 
-
-
         metatarsalL_angle = self.data.qpos[self.model.joint("metatarsalL_joint").qposadr[0]]
         metatarsalR_angle = self.data.qpos[self.model.joint("metatarsalR_joint").qposadr[0]]
 
         if not hasattr(self, "metatarsal_peak"):
             self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
 
-
         if self.footprints[self.index][1] == "Left":
+
             self.metatarsal_peak["Left"] = min(self.metatarsal_peak["Left"], metatarsalL_angle)
+
         else:
+
             self.metatarsal_peak["Right"] = min(self.metatarsal_peak["Right"], metatarsalR_angle)
 
         contact_reward = self._compute_contact_reward_with_more_toes() * 8
@@ -594,12 +592,8 @@ class TRexEnv:
             fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
                 abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
             )
-            FOLD_PENALTY_WEIGHT = 150.0
+            FOLD_PENALTY_WEIGHT = 25.0
 
-
-            
-
-            # wherever the fold/hip-lean penalty is applied in _compute_reward():
             progress_frac = self.index / 17.0  # 0.0 at start, 1.0 at final footprint
             SEVERITY_GAIN = 2.0  # at full trackway progress, penalty is 3x its base strength (1 + 2.0)
             severity_mult = 1.0 + SEVERITY_GAIN * progress_frac
@@ -620,7 +614,7 @@ class TRexEnv:
                 self.last_fold_asym = float(fold_asym)
 
                 if self.total_env_steps > self.early_training_cutoff:
-                    FOLD_PENALTY_WEIGHT = 150.0
+                  
                     progress_frac = self.index / 17.0
                     SEVERITY_GAIN = 2.0
                     severity_mult = 1.0 + SEVERITY_GAIN * progress_frac
@@ -674,7 +668,7 @@ class TRexEnv:
 
             if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
 
-                total_reward -= 500 if self.total_env_steps > self.early_training_cutoff else -25
+                total_reward -= 100 if self.total_env_steps > self.early_training_cutoff else -25
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 50
