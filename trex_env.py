@@ -470,7 +470,7 @@ class TRexEnv:
 
         fall_penalty = 0.0
 
-        return float(velocity_reward)
+        return float(velocity_reward + lead_reward)
 
     def _compute_stride_regularization(self, current_action):
 
@@ -543,7 +543,7 @@ class TRexEnv:
         hip_tilt_up = max(0.0, hip_forward_vec[2])
 
         moving_forward = max(0.0, v) / 3.0
-        head_forward_reward += moving_forward * (60 * max(hip_align, 0.0) - 5 * hip_tilt_up)
+        head_forward_reward += moving_forward * (50 * max(hip_align, 0.0) - 5 * hip_tilt_up)
 
         smoothness_weight = 2
 
@@ -668,7 +668,7 @@ class TRexEnv:
 
             if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
 
-                total_reward -= 100 if self.total_env_steps > self.early_training_cutoff else -25
+                total_reward -= 50 if self.total_env_steps > self.early_training_cutoff else -25
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 50
