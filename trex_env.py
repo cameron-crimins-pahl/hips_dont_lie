@@ -543,7 +543,7 @@ class TRexEnv:
         hip_tilt_up = max(0.0, hip_forward_vec[2])
 
         moving_forward = max(0.0, v) / 3.0
-        head_forward_reward += moving_forward * (25 * max(hip_align, 0.0) - 5 * hip_tilt_up)
+        head_forward_reward += moving_forward * (50 * max(hip_align, 0.0) - 5 * hip_tilt_up)
 
         smoothness_weight = 2
 
