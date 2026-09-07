@@ -534,7 +534,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 50 * max(head_align, 0.0) - 5 * head_tilt_up
 
         # if self.total_env_steps > self.early_training_cutoff:
         hip_xmat = self.data.xmat[self.model.body("HIPS").id].reshape(3, 3)
@@ -543,7 +543,7 @@ class TRexEnv:
         hip_tilt_up = max(0.0, hip_forward_vec[2])
 
         moving_forward = max(0.0, v) / 3.0
-        head_forward_reward += moving_forward * (50 * max(hip_align, 0.0) - 5 * hip_tilt_up)
+        head_forward_reward += moving_forward * (25 * max(hip_align, 0.0) - 5 * hip_tilt_up)
 
         smoothness_weight = 2
 
