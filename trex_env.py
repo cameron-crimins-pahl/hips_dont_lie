@@ -370,6 +370,22 @@ class TRexEnv:
             if is_toe or is_fp:
                 contact_count += 1
 
+
+        stance_foot_names = self.left_toe_names if stance_side == "Left" else self.right_toe_names
+        stance_in_contact = False
+        for i in range(self.data.ncon):
+            c = self.data.contact[i]
+            g1_name = self.data.geom(c.geom1).name
+            g2_name = self.data.geom(c.geom2).name
+            if (g1_name in stance_foot_names and (g2_name == "floor" or "footprint" in g2_name)) or \
+            (g2_name in stance_foot_names and (g1_name == "floor" or "footprint" in g1_name)):
+                stance_in_contact = True
+                break
+
+        if not stance_in_contact:
+            reward -= 5.0
+
+
         contact_detected = contact_count > 0
 
         if contact_detected:
@@ -668,7 +684,7 @@ class TRexEnv:
 
             if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
 
-                total_reward -= 50 if self.total_env_steps > self.early_training_cutoff else -25
+                total_reward -= 150 if self.total_env_steps > self.early_training_cutoff else -25
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 50
