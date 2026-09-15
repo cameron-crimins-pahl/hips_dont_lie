@@ -684,7 +684,7 @@ class TRexEnv:
 
             if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
 
-                total_reward -= 150 if self.total_env_steps > self.early_training_cutoff else -25
+                total_reward -= 500 if self.total_env_steps > self.early_training_cutoff else -25
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 50
