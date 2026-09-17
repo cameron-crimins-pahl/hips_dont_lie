@@ -1,18 +1,9 @@
 import os
-
-# Default to offline logging: uncertain whether ORCA compute nodes have
-# outbound internet (only the login node is confirmed). Offline mode writes
-# local run files with no network calls; `wandb sync` uploads them later
-# from a machine that does have internet. Override with `export
-# WANDB_MODE=online` in train.sh once compute-node internet is confirmed.
-os.environ.setdefault("WANDB_MODE", "offline")
-
 import numpy as np
 import gymnasium as gym
 import cv2
 import mujoco
 import glob, re
-import wandb
 from stable_baselines3 import SAC
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.vec_env import SubprocVecEnv
@@ -36,7 +27,6 @@ from config import (
     TEST_VIDEOS_DIR,
     TENSORBOARD_LOG_DIR,
     LOG_DIR,
-    SCRATCH_ROOT,
 )
 
 CAMERA = "fixed_track"
@@ -556,25 +546,15 @@ def lr_schedule(progress_remaining):
  
 
 def train_trex(resume_path=None):
-    # One tag per job/resume, shared by wandb's run id and TensorBoard's log
-    # name. Previously tb_log_name was a static "seed_0" for every run, so
-    # SB3 piled up seed_0_1, seed_0_2, ... subfolders per resume; if a
-    # resume ever pointed at an older checkpoint than the furthest one
-    # already trained, or old scratch-dir event files got copied alongside
-    # newer ones, TensorBoard would concatenate files with non-monotonic
-    # steps and the graph would appear to rewind. A unique tag per job keeps
-    # each run's series unambiguous, and passing the same tag as wandb's
-    # `id` with resume="allow" lets a resumed job continue the same cloud
-    # run instead of forking a new one.
+    # One tag per job/resume, used as TensorBoard's log name. Previously
+    # tb_log_name was a static "seed_0" for every run, so SB3 piled up
+    # seed_0_1, seed_0_2, ... subfolders per resume; if a resume ever
+    # pointed at an older checkpoint than the furthest one already trained,
+    # or old scratch-dir event files got copied alongside newer ones,
+    # TensorBoard would concatenate files with non-monotonic steps and the
+    # graph would appear to rewind. A unique tag per job keeps each run's
+    # series unambiguous.
     run_tag = get_run_tag()
-
-    wandb.init(
-        project=os.environ.get("WANDB_PROJECT", "trex-gait-reconstruction"),
-        id=run_tag,
-        resume="allow",
-        sync_tensorboard=True,  # mirrors every self.logger.record(...) call automatically
-        dir=SCRATCH_ROOT,
-    )
 
     def make_env():
         return TRexGymWrapper(XML_PATH, curriculum_level=1)
@@ -660,7 +640,6 @@ def train_trex(resume_path=None):
         print(f"Interrupted; model saved to {interrupted_model_path}", flush=True)
     finally:
         env.close()
-        wandb.finish()
 
 
 if __name__ == "__main__":

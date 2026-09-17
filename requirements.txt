@@ -5,4 +5,3 @@ opencv-python-headless
 numpy
 torch
 tensorboard
-wandb

@@ -11,14 +11,6 @@
 # ── Headless GPU rendering (required — no display on compute nodes) ────────────
 export MUJOCO_GL=egl
 
-# ── wandb logging: offline until compute-node internet access is confirmed ────
-# Writes local run files only, no network calls. Sync later from a machine
-# that has internet: `wandb sync $SCRATCH_DIR/wandb/offline-run-...`
-# (or from results/wandb/... after this script copies it home below).
-# Flip to "online" here once compute-node egress is confirmed, for live
-# dashboards with zero manual syncing.
-export WANDB_MODE=offline
-
 # ── Point all scratch output to /scratch for faster I/O ───────────────────────
 export SCRATCH_DIR=$HOME/scratch/trex-sac-$SLURM_JOB_ID
 mkdir -p $SCRATCH_DIR
@@ -44,6 +36,4 @@ echo "Training finished at $(date). Copying results home..."
 cp -r $SCRATCH_DIR/saved_models   ~/trex-project/results/
 cp -r $SCRATCH_DIR/training_videos ~/trex-project/results/
 cp -r $SCRATCH_DIR/tensorboard_logs ~/trex-project/results/
-cp -r $SCRATCH_DIR/wandb ~/trex-project/results/
 echo "Done. Results copied to ~/trex-project/results/"
-echo "To upload this run's wandb data: wandb sync ~/trex-project/results/wandb/offline-run-*"
