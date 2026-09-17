@@ -6,6 +6,7 @@ import mujoco
 import glob, re
 from stable_baselines3 import SAC
 from stable_baselines3.common.env_util import make_vec_env
+from stable_baselines3.common.vec_env import SubprocVecEnv
 from stable_baselines3.common.buffers import ReplayBuffer
 from stable_baselines3.common.callbacks import BaseCallback, EvalCallback, CheckpointCallback
 
@@ -348,6 +349,14 @@ class TRexGymWrapper(gym.Env):
             return render_frame(self.renderer, self.env, CAMERA, self.viz)
         return self.env.render()
 
+    def get_hip_yaw_deg(self):
+        """Callable via VecEnv.env_method so it works under SubprocVecEnv,
+        where the underlying TRexEnv lives in a worker process and can't be
+        reached through `.envs[0]` (DummyVecEnv-only attribute)."""
+        hip_xmat = self.env.data.xmat[self.env.model.body("HIPS").id].reshape(3, 3)
+        hip_forward = hip_xmat[:, 0]
+        return float(np.degrees(np.arctan2(hip_forward[1], hip_forward[0])))
+
     def close(self):
         self.env.close()
         if hasattr(self, "renderer"):
@@ -482,10 +491,7 @@ class HipYawLoggingCallback(BaseCallback):
 
     def _on_step(self) -> bool:
         if self.num_timesteps % self.log_freq == 0:
-            raw_env = self.training_env.envs[0].unwrapped.env  # -> TRexEnv
-            hip_xmat = raw_env.data.xmat[raw_env.model.body("HIPS").id].reshape(3, 3)
-            hip_forward = hip_xmat[:, 0]
-            hip_yaw_deg = np.degrees(np.arctan2(hip_forward[1], hip_forward[0]))
+            hip_yaw_deg = self.training_env.env_method("get_hip_yaw_deg", indices=0)[0]
             self.logger.record("custom/hip_yaw_deg", float(hip_yaw_deg))
         return True
 
@@ -543,7 +549,9 @@ def train_trex(resume_path=None):
     def make_env():
         return TRexGymWrapper(XML_PATH, curriculum_level=1)
 
-    env = make_vec_env(make_env, n_envs=4)
+    # SubprocVecEnv steps envs in separate OS processes (true parallelism
+    # across cores) instead of DummyVecEnv's one-process-serial loop.
+    env = make_vec_env(make_env, n_envs=8, vec_env_cls=SubprocVecEnv)
 
     if resume_path:
         # print(SAVED_MODELS_DIR)
