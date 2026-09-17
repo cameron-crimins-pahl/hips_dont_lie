@@ -9,8 +9,9 @@ dependencies = [
     "mujoco>=3.5.0",
     "opencv-python-headless>=4.13.0.92",
     "rich>=14.3.3",
-    "stable-baselines3>=2.7.1",
+    "stable-baselines3>=2.9.0,<2.10",
     "tensorboard>=2.20.0",
-    "torch>=2.10.0",
+    "torch>=2.9.0,<2.10",
     "tqdm>=4.67.3",
+    "wandb>=0.19.0",
 ]
