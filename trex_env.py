@@ -598,50 +598,6 @@ class TRexEnv:
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 
-        # if hasattr(self, "last_this_peak") and self.last_other_peak is not None:
-
-        #     EPS = 1e-3
-        #     a, b = self.last_this_peak, self.last_other_peak
-        #     rel_diff = abs(a - b) / (max(abs(a), abs(b)) + EPS)
-
-
-        #     fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
-        #         abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
-        #     )
-        #     FOLD_PENALTY_WEIGHT = 25.0
-
-        #     progress_frac = self.index / 17.0  # 0.0 at start, 1.0 at final footprint
-        #     SEVERITY_GAIN = 2.0  # at full trackway progress, penalty is 3x its base strength (1 + 2.0)
-        #     severity_mult = 1.0 + SEVERITY_GAIN * progress_frac
-
-        #     fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym * severity_mult
-
-        #     self.last_fold_asym = float(fold_asym)
-        #     self.last_fold_penalty = float(fold_penalty)
-        #     if hasattr(self, "last_this_peak") and self.last_other_peak is not None:
-
-        #         EPS = 1e-3
-        #         a, b = self.last_this_peak, self.last_other_peak
-        #         rel_diff = abs(a - b) / (max(abs(a), abs(b)) + EPS)
-
-        #         fold_asym = abs(self.last_this_peak - self.last_other_peak) / (
-        #             abs(self.last_this_peak) + abs(self.last_other_peak) + EPS
-        #         )
-        #         self.last_fold_asym = float(fold_asym)
-
-        #         if self.total_env_steps > self.early_training_cutoff:
-                  
-        #             progress_frac = self.index / 17.0
-        #             SEVERITY_GAIN = 2.0
-        #             severity_mult = 1.0 + SEVERITY_GAIN * progress_frac
-        #             fold_penalty = FOLD_PENALTY_WEIGHT * fold_asym * severity_mult
-        #             self.last_fold_penalty = float(fold_penalty)
-        #             head_forward_reward += -fold_penalty
-        #         else:
-        #             self.last_fold_penalty = 0.0
-
-        #         del self.last_this_peak
-
         total_reward = contact_reward + balance_reward + head_forward_reward
 
         if skull_pos[2] < neck2_pos[2]:
@@ -677,14 +633,13 @@ class TRexEnv:
         if torso_pos[2] < hip_pos[2]:
             total_reward += -20
 
+        if abs(torso_pos[1]) > .1:
+            total_reward += -50
+
         for i in range(self.data.ncon):
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
-
-            if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
-
-                total_reward -= 500 if self.total_env_steps > self.early_training_cutoff else -25
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
                 total_reward -= 50
