@@ -550,7 +550,7 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 85 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
 
         # if self.total_env_steps > self.early_training_cutoff:
         hip_xmat = self.data.xmat[self.model.body("HIPS").id].reshape(3, 3)
@@ -642,7 +642,7 @@ class TRexEnv:
             g2 = self.model.geom(c.geom2).name if c.geom2 >= 0 else "none"
 
             if ("_k" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
-                total_reward -= 50
+                total_reward -= 100
 
             if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
 
@@ -664,8 +664,11 @@ class TRexEnv:
         if self.current_step > 70:
 
             for i in range(self.data.ncon):
+
                 contact = self.data.contact[i]
+
                 geom1_name = self.model.geom(contact.geom1).name if contact.geom1 >= 0 else "none"
+
                 geom2_name = self.model.geom(contact.geom2).name if contact.geom2 >= 0 else "none"
 
                 if geom1_name in ["tail6"] and geom2_name == "floor":
@@ -677,10 +680,15 @@ class TRexEnv:
             v = self.data.qvel[0]
 
             if v < 0.05:
+
                 self.low_velocity_steps = self.low_velocity_steps + 1
+
                 if self.low_velocity_steps > 8:
+
                     return True
+                
             else:
+
                 self.low_velocity_steps = 0
 
         for i in range(self.data.ncon):
