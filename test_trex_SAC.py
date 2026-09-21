@@ -51,10 +51,12 @@ class RenderConfig:
     features: frozenset = frozenset(ALL_FEATURES)
     cameras: tuple = ("diagonal", "target", "side", "front", "top", "fixed_track")
     max_steps: int = 500
-    fps: int = 30
+    fps: int = 20
     width: int = 1920
     height: int = 1080
     frames_per_step: int = 1  # must divide SUBSTEPS_PER_STEP (1, 2, 5, 10)
+    speed: float = None       # if set, frames are scheduled by sim time so playback = speed x real time
+                              # at any fps (overrides frames_per_step). speed=1 -> real time.
 
 def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models")):
     """Extract the step count from resume_path's filename and look for a
@@ -249,6 +251,8 @@ def deg_to_compass(deg):
 
 def compute_playback_speed(env, viz):
     """Video playback speed as a multiple of simulated real time."""
+    if viz.speed:
+        return viz.speed
     sim_seconds_per_step = SUBSTEPS_PER_STEP * env.dt
     frames_per_sim_second = viz.frames_per_step / sim_seconds_per_step
     return viz.fps / frames_per_sim_second
@@ -475,7 +479,7 @@ class VideoRecordingCallback(BaseCallback):
         env = TRexGymWrapper(XML_PATH, render_mode="rgb_array")
         env.env.eval_mode = True  # fresh start, no RSI injection/capture during recording
         video_path = os.path.join(self.video_folder, f"trex_manual_step_{step_tag}.mp4")
-        out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (1920, 1080))
+        out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"), 20.0, (1920, 1080))
         if not out.isOpened():
             env.close()
             raise RuntimeError(f"cv2.VideoWriter failed to open {video_path}")
@@ -519,6 +523,12 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
     viz = viz or RenderConfig()
     output_dir = output_dir or TEST_VIDEOS_DIR
     os.makedirs(output_dir, exist_ok=True)
+    if viz.speed:
+        physics_hz = 1.0 / mujoco.MjModel.from_xml_path(XML_PATH).opt.timestep
+        if viz.fps / viz.speed > physics_hz + 1e-9:
+            raise ValueError(f"fps/speed = {viz.fps / viz.speed:.0f} frames per sim-second exceeds the "
+                             f"physics rate {physics_hz:.0f}/s; use a lower --fps or a higher --speed "
+                             f"(slowest allowed at --fps {viz.fps} is {viz.fps / physics_hz:.2f}x)")
     model = SAC.load(model_path)
     tag = os.path.splitext(os.path.basename(model_path))[0]
     print(f"[{tag}] features={sorted(viz.features)} cameras={list(viz.cameras)}", flush=True)
@@ -533,31 +543,58 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
             print(f"VideoWriter failed for {camera_name}, skipping.", flush=True)
             env.close()
             continue
-        if SUBSTEPS_PER_STEP % viz.frames_per_step != 0:
-            raise ValueError(f"frames_per_step must divide {SUBSTEPS_PER_STEP}, got {viz.frames_per_step}")
-        interval = SUBSTEPS_PER_STEP // viz.frames_per_step
+        failed = []
 
         def write_frame():
-            frame = render_frame(env.renderer, env.env, camera_name, viz)
-            out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+            try:
+                frame = render_frame(env.renderer, env.env, camera_name, viz)
+                out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+            except Exception as e:
+                print(f"Camera '{camera_name}' render failed: {e}", flush=True)
+                failed.append(e)
 
-        def substep_hook(k):
-            # Intermediate frames only; the last substep is written after
-            # env.step returns, exactly as with frames_per_step=1.
-            if k < SUBSTEPS_PER_STEP and k % interval == 0:
-                write_frame()
+        if viz.speed:
+            # Time-scheduled frames: one frame per 1/sim_fps of *simulated*
+            # time, snapped to the nearest 0.005 s physics substep (worst-case
+            # timing error dt/2 = 2.5 ms). Independent of policy-step boundaries.
+            sim_fps = viz.fps / viz.speed
+            dt = env.env.dt
+            period = 1.0 / sim_fps
+            sched = {"next": period, "last_t": 0.0}
 
-        if viz.frames_per_step > 1:
+            def substep_hook(k):
+                t = env.env.data.time
+                if t < sched["last_t"]:            # env was reset
+                    sched["next"] = t + period
+                sched["last_t"] = t
+                if t >= sched["next"] - dt / 2 and not failed:
+                    write_frame()
+                    sched["next"] += period
+
             env.env.substep_hook = substep_hook
+            write_after_step = False
+        else:
+            if SUBSTEPS_PER_STEP % viz.frames_per_step != 0:
+                raise ValueError(f"frames_per_step must divide {SUBSTEPS_PER_STEP}, got {viz.frames_per_step}")
+            interval = SUBSTEPS_PER_STEP // viz.frames_per_step
+
+            def substep_hook(k):
+                # Intermediate frames only; the last substep is written after
+                # env.step returns, exactly as with frames_per_step=1.
+                if k < SUBSTEPS_PER_STEP and k % interval == 0 and not failed:
+                    write_frame()
+
+            if viz.frames_per_step > 1:
+                env.env.substep_hook = substep_hook
+            write_after_step = True
         try:
             obs, _ = env.reset()
             for _ in range(viz.max_steps):
                 action, _ = model.predict(obs, deterministic=True)
                 obs, reward, terminated, truncated, info = env.step(action)
-                try:
+                if write_after_step and not failed:
                     write_frame()
-                except Exception as e:
-                    print(f"Camera '{camera_name}' render failed: {e}", flush=True)
+                if failed:
                     break
                 if terminated or truncated:
                     obs, _ = env.reset()

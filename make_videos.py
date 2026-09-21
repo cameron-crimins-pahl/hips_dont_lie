@@ -63,6 +63,12 @@ def build_parser():
                    help="output dir (default: TEST_VIDEOS_DIR from config)")
     p.add_argument("--max-steps", type=int, default=500, help="frames per video")
     p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--speed", type=float, default=None,
+                   help="playback speed vs simulated real time at ANY --fps, e.g. "
+                        "'--fps 60 --speed 1' = smooth 60 fps at true real time, "
+                        "'--fps 50 --speed 0.25' = quarter-speed slow motion. "
+                        "Overrides --frames-per-step. Physics ticks 200x/s, so the slowest "
+                        "allowed speed is fps/200 (e.g. 0.3x at 60 fps).")
     p.add_argument("--frames-per-step", type=int, default=1, choices=[1, 2, 5, 10],
                    help="frames rendered per policy step (default 1). Sim runs at 20 "
                         "steps/s, so playback speed = fps / (20 * frames-per-step). "
@@ -105,6 +111,7 @@ def main():
         max_steps=args.max_steps,
         fps=args.fps,
         frames_per_step=args.frames_per_step,
+        speed=args.speed,
         width=args.width,
         height=args.height,
     )
