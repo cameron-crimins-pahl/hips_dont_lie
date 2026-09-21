@@ -555,16 +555,16 @@ class TRexEnv:
         global_forward = np.array([1.0, 0.0, 0.0])
         head_align = np.dot(head_forward_vec, global_forward)
         head_tilt_up = max(0.0, head_forward_vec[2])
-        head_forward_reward = 60 * max(head_align, 0.0) - 5 * head_tilt_up
+        head_forward_reward = 85 * max(head_align, 0.0) - 5 * head_tilt_up
 
         # if self.total_env_steps > self.early_training_cutoff:
-        hip_xmat = self.data.xmat[self.model.body("HIPS").id].reshape(3, 3)
+        hip_xmat = self.data.xmat[self.model.body("torso2").id].reshape(3, 3)
         hip_forward_vec = hip_xmat[:, 0]
         hip_align = np.dot(hip_forward_vec, global_forward)
         hip_tilt_up = max(0.0, hip_forward_vec[2])
 
         moving_forward = max(0.0, v) / 3.0
-        head_forward_reward += 200 * max(hip_align, 0.0) - 5 * hip_tilt_up
+        head_forward_reward += 1000 * max(hip_align, 0.0) - 5 * hip_tilt_up
 
         smoothness_weight = 2.5
 
@@ -638,8 +638,8 @@ class TRexEnv:
         if torso_pos[2] < hip_pos[2]:
             total_reward += -20
 
-        # if abs(torso_pos[1]) > .1:
-        #     total_reward += -50
+        if abs(torso_pos[1]) > .1:
+            total_reward += -250
 
         for i in range(self.data.ncon):
             c = self.data.contact[i]
