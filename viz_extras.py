@@ -362,9 +362,17 @@ def decorate_scene(renderer, env):
 def _froude(env):
     v = float(env.data.qvel[0])
     L = max(float(env.data.geom_xpos[env.model.geom("HIPS").id][2]), 0.1)
+    # Smooth by simulated time (tau ~0.5 s) so the label doesn't flicker and
+    # behaves the same however many frames are rendered per policy step.
+    t = float(env.data.time)
+    last_t = env.__dict__.get("_fr_t", None)
     ema = env.__dict__.get("_fr_ema", v)
-    ema = 0.9 * ema + 0.1 * v                         # smooth so the label doesn't flicker
-    env._fr_ema = ema
+    if last_t is None or t < last_t:
+        ema = v                                        # first frame or env reset
+    else:
+        alpha = 1.0 - np.exp(-(t - last_t) / 0.475)
+        ema = (1.0 - alpha) * ema + alpha * v
+    env._fr_ema, env._fr_t = ema, t
     return (ema * ema) / (G * L), ema, L
 
 
@@ -381,7 +389,6 @@ def draw_readouts(frame, env, show_froude=True, show_chronogram=True,
 
         def row(label, value, r, color=(255, 255, 255)):
             y = y0 + r * 28
-            cv2.putText(frame, f"{label}: {value}", (x0 + 1, y + 1), font, 0.6, (0, 0, 0), 2)
             cv2.putText(frame, f"{label}: {value}", (x0, y), font, 0.6, color, 1)
 
         row("SPEED", f"{v:.2f} m/s ({v * 2.237:.1f} mph)", 0)

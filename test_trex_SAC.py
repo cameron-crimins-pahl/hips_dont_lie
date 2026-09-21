@@ -134,7 +134,7 @@ def render_frame(renderer, env, camera, viz):
         decorate_scene(renderer, env)          # adds ribbon/dot -> after update_scene
     frame = renderer.render()
     if "hud" in feats:
-        frame = add_height_overlay(frame, env, camera=camera)
+        frame = add_height_overlay(frame, env, camera=camera, playback_speed=compute_playback_speed(env, viz))
     if feats & {"froude", "chronogram", "minimap"}:
         frame = draw_readouts(frame, env,
                               show_froude=("froude" in feats),
@@ -247,7 +247,14 @@ def deg_to_compass(deg):
     return dirs[int((deg + 22.5) // 45) % 8]
 
 
-def add_height_overlay(frame, env, camera=None):
+def compute_playback_speed(env, viz):
+    """Video playback speed as a multiple of simulated real time."""
+    sim_seconds_per_step = SUBSTEPS_PER_STEP * env.dt
+    frames_per_sim_second = viz.frames_per_step / sim_seconds_per_step
+    return viz.fps / frames_per_sim_second
+
+
+def add_height_overlay(frame, env, camera=None, playback_speed=None):
 
     hip_pos = env.data.geom_xpos[env.model.geom("HIPS").id]
     skull_pos = env.data.geom_xpos[env.model.geom("skull").id]
@@ -268,10 +275,18 @@ def add_height_overlay(frame, env, camera=None):
     font = cv2.FONT_HERSHEY_DUPLEX
     f_scale, f_thick, margin_x, line_h = 0.55, 1, 40, 24
 
+    clock_rows = 2 if playback_speed is not None else 1
+
     def draw_row(label, value, row_idx, color=(255, 255, 255)):
-        y = 50 + row_idx * line_h
-        cv2.putText(frame, f"{label}: {value}", (margin_x + 1, y + 1), font, f_scale, (0, 0, 0), f_thick + 1)
+        y = 50 + (row_idx + clock_rows) * line_h
         cv2.putText(frame, f"{label}: {value}", (margin_x, y), font, f_scale, color, f_thick)
+
+    def draw_clock_row(label, value, row_idx):
+        cv2.putText(frame, f"{label}: {value}", (margin_x, 50 + row_idx * line_h), font, f_scale, (255, 255, 255), f_thick)
+
+    draw_clock_row("SIM TIME", f"{env.data.time:.2f} s", 0)
+    if playback_speed is not None:
+        draw_clock_row("PLAYBACK", f"{playback_speed:.2f}x real time", 1)
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("CAMERA", camera or CAMERA, 1)
@@ -301,19 +316,17 @@ def add_height_overlay(frame, env, camera=None):
 
     tick_scale, tick_h = 0.4, 18
 
-    y_start = 50 + 20 * line_h              
+    y_start = 50 + (20 + clock_rows) * line_h
 
     active = [(int(k.replace("footprint", "")), v)
               for k, v in env.footprint_dwell_history.items() if v > 0]
 
     if not active:
-        cv2.putText(frame, "DWELL: -", (margin_x + 1, y_start + 1), font, tick_scale, (0, 0, 0), 2)
         cv2.putText(frame, "DWELL: -", (margin_x,     y_start),     font, tick_scale, (200, 200, 200), 1)
 
     for i, (n, secs) in enumerate(sorted(active)):
         y = y_start + i * tick_h
         txt = f"footprint{n}: {secs:.2f}s"
-        cv2.putText(frame, txt, (margin_x + 1, y + 1), font, tick_scale, (0, 0, 0), 2)       
         cv2.putText(frame, txt, (margin_x,     y),     font, tick_scale, (200, 200, 200), 1) 
 
     return frame
