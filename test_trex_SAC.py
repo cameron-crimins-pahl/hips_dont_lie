@@ -18,7 +18,7 @@ from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
     decorate_scene, draw_readouts, clear_trails,
 )
-from trex_env import TRexEnv
+from trex_env import TRexEnv, SUBSTEPS_PER_STEP
 from config import (
     XML_PATH,
     SAVED_MODELS_DIR,
@@ -54,6 +54,7 @@ class RenderConfig:
     fps: int = 30
     width: int = 1920
     height: int = 1080
+    frames_per_step: int = 1  # must divide SUBSTEPS_PER_STEP (1, 2, 5, 10)
 
 def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models")):
     """Extract the step count from resume_path's filename and look for a
@@ -519,14 +520,29 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
             print(f"VideoWriter failed for {camera_name}, skipping.", flush=True)
             env.close()
             continue
+        if SUBSTEPS_PER_STEP % viz.frames_per_step != 0:
+            raise ValueError(f"frames_per_step must divide {SUBSTEPS_PER_STEP}, got {viz.frames_per_step}")
+        interval = SUBSTEPS_PER_STEP // viz.frames_per_step
+
+        def write_frame():
+            frame = render_frame(env.renderer, env.env, camera_name, viz)
+            out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+
+        def substep_hook(k):
+            # Intermediate frames only; the last substep is written after
+            # env.step returns, exactly as with frames_per_step=1.
+            if k < SUBSTEPS_PER_STEP and k % interval == 0:
+                write_frame()
+
+        if viz.frames_per_step > 1:
+            env.env.substep_hook = substep_hook
         try:
             obs, _ = env.reset()
             for _ in range(viz.max_steps):
                 action, _ = model.predict(obs, deterministic=True)
                 obs, reward, terminated, truncated, info = env.step(action)
                 try:
-                    frame = render_frame(env.renderer, env.env, camera_name, viz)
-                    out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+                    write_frame()
                 except Exception as e:
                     print(f"Camera '{camera_name}' render failed: {e}", flush=True)
                     break

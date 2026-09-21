@@ -5,6 +5,7 @@
 
   <visual>
     <global offwidth="1920" offheight="1080"/>
+    <map znear="0.001"/>
   </visual>
 
   <default>

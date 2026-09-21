@@ -8,9 +8,12 @@ import glob, re
 
 np.random.seed(42)
 
+SUBSTEPS_PER_STEP = 10
+
 
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
+        self.substep_hook = None  # video-only: called as hook(k) after substep k of each step
 
         self.model = mujoco.MjModel.from_xml_path(xml_path)
         self.data = mujoco.MjData(self.model)
@@ -239,8 +242,10 @@ class TRexEnv:
 
     def step(self, action):
         self.data.ctrl[:] = action
-        for _ in range(10):
+        for k in range(SUBSTEPS_PER_STEP):
             mujoco.mj_step(self.model, self.data)
+            if self.substep_hook is not None:
+                self.substep_hook(k + 1)
             if self._is_unstable():
                 return self._get_obs(), -10.0, True, {}
 

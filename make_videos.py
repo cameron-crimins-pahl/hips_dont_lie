@@ -63,6 +63,10 @@ def build_parser():
                    help="output dir (default: TEST_VIDEOS_DIR from config)")
     p.add_argument("--max-steps", type=int, default=500, help="frames per video")
     p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--frames-per-step", type=int, default=1, choices=[1, 2, 5, 10],
+                   help="frames rendered per policy step (default 1). Sim runs at 20 "
+                        "steps/s, so playback speed = fps / (20 * frames-per-step). "
+                        "e.g. 5 with --fps 50 = half speed, smooth.")
     p.add_argument("--width", type=int, default=1920)
     p.add_argument("--height", type=int, default=1080)
     p.add_argument("--list-features", action="store_true",
@@ -100,6 +104,7 @@ def main():
         cameras=tuple(c.strip() for c in args.cameras.split(",") if c.strip()),
         max_steps=args.max_steps,
         fps=args.fps,
+        frames_per_step=args.frames_per_step,
         width=args.width,
         height=args.height,
     )
