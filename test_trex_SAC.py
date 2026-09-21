@@ -12,7 +12,7 @@ from stable_baselines3.common.callbacks import BaseCallback, EvalCallback, Check
 
 import subprocess
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
@@ -165,6 +165,7 @@ def render_frame(renderer, env, camera, viz):
 
 
 DEFAULT_VIZ = RenderConfig()
+TRAINING_VIDEO_VIZ = RenderConfig(fps=60, speed=1.0)  # auto training videos: 60 fps, true real time
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -459,11 +460,100 @@ class BestModelSaver(EvalCallback):
 # ──────────────────────────────────────────────────────────────────────────────
 # Periodic training-video recorder
 # ──────────────────────────────────────────────────────────────────────────────
+def record_policy_video(model, video_path, camera_name, viz, single_episode=False):
+    """Roll `model` out deterministically from a fresh start and write one video.
+
+    Shared by the CLI (make_videos.py) and the automatic training-time videos so
+    both look identical. With viz.speed set, frames are scheduled by simulated
+    time (e.g. fps=60, speed=1 -> smooth 60 fps at true real time); otherwise one
+    frame per policy step (or viz.frames_per_step). single_episode=True stops at
+    the first termination instead of resetting and continuing. Returns False if
+    the video file could not be opened."""
+    env = TRexGymWrapper(XML_PATH, render_mode="rgb_array", viz=viz)
+    env.env.eval_mode = True  # fresh start, no RSI injection/capture during recording
+    out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"),
+                          float(viz.fps), (viz.width, viz.height))
+    if not out.isOpened():
+        env.close()
+        return False
+    failed = []
+    written = [0]
+
+    def write_frame():
+        try:
+            frame = render_frame(env.renderer, env.env, camera_name, viz)
+            out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+            written[0] += 1
+        except Exception as e:
+            print(f"Camera '{camera_name}' render failed: {e}", flush=True)
+            failed.append(e)
+
+    if viz.speed:
+        # Time-scheduled frames: one frame per 1/sim_fps of *simulated* time,
+        # snapped to the nearest 0.005 s physics substep (worst-case timing
+        # error dt/2 = 2.5 ms). Independent of policy-step boundaries.
+        sim_fps = viz.fps / viz.speed
+        dt = env.env.dt
+        period = 1.0 / sim_fps
+        sched = {"next": period, "last_t": 0.0}
+
+        def substep_hook(k):
+            t = env.env.data.time
+            if t < sched["last_t"]:            # env was reset
+                sched["next"] = t + period
+            sched["last_t"] = t
+            if t >= sched["next"] - dt / 2 and not failed:
+                write_frame()
+                sched["next"] += period
+
+        env.env.substep_hook = substep_hook
+        write_after_step = False
+    else:
+        if SUBSTEPS_PER_STEP % viz.frames_per_step != 0:
+            env.close(); out.release()
+            raise ValueError(f"frames_per_step must divide {SUBSTEPS_PER_STEP}, got {viz.frames_per_step}")
+        interval = SUBSTEPS_PER_STEP // viz.frames_per_step
+
+        def substep_hook(k):
+            # Intermediate frames only; the last substep is written after
+            # env.step returns, exactly as with frames_per_step=1.
+            if k < SUBSTEPS_PER_STEP and k % interval == 0 and not failed:
+                write_frame()
+
+        if viz.frames_per_step > 1:
+            env.env.substep_hook = substep_hook
+        write_after_step = True
+    try:
+        obs, _ = env.reset()
+        for _ in range(viz.max_steps):
+            action, _ = model.predict(obs, deterministic=True)
+            obs, reward, terminated, truncated, info = env.step(action)
+            if write_after_step and not failed:
+                write_frame()
+            if failed:
+                break
+            if terminated or truncated:
+                if single_episode:
+                    break
+                obs, _ = env.reset()
+        if written[0] == 0 and not failed:
+            write_frame()  # episode ended before the first scheduled frame
+    finally:
+        out.release()
+        env.close()
+    return True
+
+
 class VideoRecordingCallback(BaseCallback):
-    def __init__(self, video_folder=None, record_freq=50000, verbose=0):
+    """Every `record_freq` steps, records ONE episode (stopping at termination,
+    capped at `max_steps` policy steps = 0.05 s each, so 300 = 15 s) at 60 fps
+    real time, matching `make_videos.py --fps 60 --speed 1`."""
+
+    def __init__(self, video_folder=None, record_freq=50000, verbose=0, max_steps=300):
         super().__init__(verbose)
         self.video_folder = video_folder or TRAINING_VIDEOS_DIR
         self.record_freq = record_freq
+        self.viz = replace(TRAINING_VIDEO_VIZ, max_steps=max_steps)
         os.makedirs(self.video_folder, exist_ok=True)
 
     def _on_step(self) -> bool:
@@ -476,27 +566,10 @@ class VideoRecordingCallback(BaseCallback):
         return True
 
     def record_video(self, step_tag):
-        env = TRexGymWrapper(XML_PATH, render_mode="rgb_array")
-        env.env.eval_mode = True  # fresh start, no RSI injection/capture during recording
         video_path = os.path.join(self.video_folder, f"trex_manual_step_{step_tag}.mp4")
-        out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"), 20.0, (1920, 1080))
-        if not out.isOpened():
-            env.close()
+        if not record_policy_video(self.model, video_path, CAMERA, self.viz, single_episode=True):
             raise RuntimeError(f"cv2.VideoWriter failed to open {video_path}")
-        try:
-            obs, _ = env.reset()
-            for _ in range(500):
-                frame = env.render()
-                if frame is not None:
-                    out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
-                action, _ = self.model.predict(obs, deterministic=True)
-                obs, reward, terminated, truncated, info = env.step(action)
-                if terminated or truncated:
-                    obs, _ = env.reset()
-            print(f"Manual video saved: {video_path}", flush=True)
-        finally:
-            out.release()
-            env.close()
+        print(f"Manual video saved: {video_path}", flush=True)
 
 
 class HipYawLoggingCallback(BaseCallback):
@@ -534,74 +607,11 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
     print(f"[{tag}] features={sorted(viz.features)} cameras={list(viz.cameras)}", flush=True)
 
     for camera_name in viz.cameras:
-        env = TRexGymWrapper(XML_PATH, render_mode="rgb_array", viz=viz)
-        env.env.eval_mode = True
         video_path = os.path.join(output_dir, f"{tag}_{camera_name}.mp4")
-        out = cv2.VideoWriter(video_path, cv2.VideoWriter_fourcc(*"mp4v"),
-                              float(viz.fps), (viz.width, viz.height))
-        if not out.isOpened():
-            print(f"VideoWriter failed for {camera_name}, skipping.", flush=True)
-            env.close()
-            continue
-        failed = []
-
-        def write_frame():
-            try:
-                frame = render_frame(env.renderer, env.env, camera_name, viz)
-                out.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
-            except Exception as e:
-                print(f"Camera '{camera_name}' render failed: {e}", flush=True)
-                failed.append(e)
-
-        if viz.speed:
-            # Time-scheduled frames: one frame per 1/sim_fps of *simulated*
-            # time, snapped to the nearest 0.005 s physics substep (worst-case
-            # timing error dt/2 = 2.5 ms). Independent of policy-step boundaries.
-            sim_fps = viz.fps / viz.speed
-            dt = env.env.dt
-            period = 1.0 / sim_fps
-            sched = {"next": period, "last_t": 0.0}
-
-            def substep_hook(k):
-                t = env.env.data.time
-                if t < sched["last_t"]:            # env was reset
-                    sched["next"] = t + period
-                sched["last_t"] = t
-                if t >= sched["next"] - dt / 2 and not failed:
-                    write_frame()
-                    sched["next"] += period
-
-            env.env.substep_hook = substep_hook
-            write_after_step = False
-        else:
-            if SUBSTEPS_PER_STEP % viz.frames_per_step != 0:
-                raise ValueError(f"frames_per_step must divide {SUBSTEPS_PER_STEP}, got {viz.frames_per_step}")
-            interval = SUBSTEPS_PER_STEP // viz.frames_per_step
-
-            def substep_hook(k):
-                # Intermediate frames only; the last substep is written after
-                # env.step returns, exactly as with frames_per_step=1.
-                if k < SUBSTEPS_PER_STEP and k % interval == 0 and not failed:
-                    write_frame()
-
-            if viz.frames_per_step > 1:
-                env.env.substep_hook = substep_hook
-            write_after_step = True
-        try:
-            obs, _ = env.reset()
-            for _ in range(viz.max_steps):
-                action, _ = model.predict(obs, deterministic=True)
-                obs, reward, terminated, truncated, info = env.step(action)
-                if write_after_step and not failed:
-                    write_frame()
-                if failed:
-                    break
-                if terminated or truncated:
-                    obs, _ = env.reset()
+        if record_policy_video(model, video_path, camera_name, viz):
             print(f"Saved {video_path}", flush=True)
-        finally:
-            out.release()
-            env.close()
+        else:
+            print(f"VideoWriter failed for {camera_name}, skipping.", flush=True)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
