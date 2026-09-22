@@ -213,21 +213,21 @@
 
 
             <body name="toe_3_1_L">
-              <joint name="toe_3_1_L" pos="-0.36 0.53 0.2" axis="0 1 0" range="0 .4"/>
+              <joint name="toe_3_1_L" pos="-0.36 0.53 0.2" axis="0 1 0" range="0 .6"/>
               <geom name="toe_3_1_L" type="mesh" friction="1.9 0.4 0.15" mesh="toe_3_1_L"/>
               <geom name="toe_3_1_L_z" size="0.05" pos="-0.36 0.53 0.08" mass="5" rgba="0 255 0 1"/>
               <geom name="toe_3_1_L_w" size="0.05" pos="0.21 0.53 0.14" mass="5" rgba="0 255 0 1"/>
             </body>
               <!-- <site name="toe_3_1_L_site" pos="-0.23 0.03 0.0166"/> -->
             <body name="toe_2_1_L">
-              <joint name="toe_2_1_L" pos="-0.35 0.3895 0.2" axis="0 1 0" range="0 .4"/>
+              <joint name="toe_2_1_L" pos="-0.35 0.3895 0.2" axis="0 1 0" range="0 .6"/>
               <geom name="toe_2_1_L" type="mesh" friction="1.9 0.4 0.15" mesh="toe_2_1_L"/>
               <geom name="toe_2_1_L_z" size="0.05" pos="-0.06 0.16 0.14" mass="5" rgba="0 255 0 1"/>
               <geom name="toe_2_1_L_w" size="0.05" pos="-0.35 0.3895 0.2" mass="5" rgba="0 255 0 1"/>
               <!-- <site name="toe_2_1_L_site" pos="-0.35 0.3895 0.1677"/> -->
             </body>
             <body name="toe_4_1_L">
-              <joint name="toe_4_1_L" pos="-0.297 0.64 0.2" axis="0 1 0" range="0 .4"/>
+              <joint name="toe_4_1_L" pos="-0.297 0.64 0.2" axis="0 1 0" range="0 .6"/>
               <geom name="toe_4_1_L" type="mesh" friction="1.9 0.4 0.15" mass="5" mesh="toe_4_1_L"/>
               <geom name="toe_4_1_L_z" size="0.05" pos="-0.297 0.64 0.2" mass="5" rgba="0 255 0 1"/>
               <geom name="toe_4_1_L_w" size="0.05" pos="0.05 0.88 0.16" mass="5" rgba="0 255 0 1"/>
@@ -252,21 +252,21 @@
             <geom name="metatarsalR_k" size="0.05" pos="-.72 -0.5 0.77" mass="5" rgba="1 0 0 0.5"/>
             <!-- <site name="metatarsalR_site" pos="-0.559 -0.5 0.79" size="0.05"/> -->
             <body name="toe_2_1_R">
-              <joint name="toe_2_1_R" pos="-0.342 -0.41 0.14" axis="0 1 0" range="0 .4"/>
+              <joint name="toe_2_1_R" pos="-0.342 -0.41 0.14" axis="0 1 0" range="0 .6"/>
               <geom name="toe_2_1_R" type="mesh" mesh="toe_2_1_R"/>
               <geom name="toe_2_1_R_x" size="0.05" pos="-0.342 -0.41 0.14" mass="5" rgba="1 0 0 0.5"/>
               <geom name="toe_2_1_R_w" size="0.05" pos="0.09 -0.18 0.09" mass="5" rgba="1 0 0 0.5"/>
               <!-- <site name="toe_2_1_R_site" pos="-0.342 -0.509 0.118"/> -->
             </body>
             <body name="toe_3_1_R">
-              <joint name="toe_3_1_R" pos="-0.33 -0.53 0.15" axis="0 1 0" range="0 .4"/>
+              <joint name="toe_3_1_R" pos="-0.33 -0.53 0.15" axis="0 1 0" range="0 .6"/>
               <geom name="toe_3_1_R" type="mesh" mesh="toe_3_1_R"/>
               <geom name="toe_3_1_R_x" size="0.05" pos="-0.33 -0.53 0.05" mass="5" rgba="1 0 0 0.5"/>
               <geom name="toe_3_1_R_w" size="0.05" pos="0.21 -0.53 0.1" mass="5" rgba="1 0 0 0.5"/>
               <!-- <site name="toe_3_1_R_site" pos="-0.368 -0.652 0.166"/> -->
             </body>
             <body name="toe_4_1_R">
-              <joint name="toe_4_1_R" pos="-0.3 -0.64 0.14" axis="0 1 0" range="0 .4"/>
+              <joint name="toe_4_1_R" pos="-0.3 -0.64 0.14" axis="0 1 0" range="0 .6"/>
               <geom name="toe_4_1_R" type="mesh" mass="5" mesh="toe_4_1_R"/>
               <geom name="toe_4_1_R_x" size="0.05" pos="-0.3 -0.64 0.1" mass="5" rgba="1 0 0 0.5"/>
               <geom name="toe_4_1_R_w" size="0.05" pos="0.09 -0.86 0.09" mass="5" rgba="1 0 0 0.5"/>

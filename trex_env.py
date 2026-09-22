@@ -641,6 +641,11 @@ class TRexEnv:
         if abs(torso_pos[1]) > .1:
             total_reward += -250
 
+            # torso3_pos
+        
+        if abs(torso3_pos[1]) > .1:
+            total_reward += -250
+
         for i in range(self.data.ncon):
             c = self.data.contact[i]
             g1 = self.model.geom(c.geom1).name if c.geom1 >= 0 else "none"
