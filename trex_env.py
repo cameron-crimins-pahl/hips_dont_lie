@@ -644,7 +644,7 @@ class TRexEnv:
             # torso3_pos
         
         if abs(torso3_pos[1]) > .1:
-            total_reward += -250
+            total_reward += -1250
 
         for i in range(self.data.ncon):
             c = self.data.contact[i]
