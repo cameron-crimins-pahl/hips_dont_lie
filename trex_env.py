@@ -639,10 +639,10 @@ class TRexEnv:
             total_reward += -20
 
         if abs(torso_pos[1]) > .1:
-            total_reward += -40
+            total_reward += -50
 
         if abs(torso3_pos[1]) > .1:
-            total_reward += -50
+            total_reward += -60
 
         for i in range(self.data.ncon):
             c = self.data.contact[i]
