@@ -563,8 +563,8 @@ class TRexEnv:
         hip_align = np.dot(hip_forward_vec, global_forward)
         hip_tilt_up = max(0.0, hip_forward_vec[2])
 
-        # moving_forward = max(0.0, v) / 3.0
-        # head_forward_reward += moving_forward * (100 * max(hip_align, 0.0) - 5 * hip_tilt_up)
+        moving_forward = max(0.0, v) / 3.0
+        head_forward_reward += moving_forward * (100 * max(hip_align, 0.0) - 5 * hip_tilt_up)
 
         smoothness_weight = 2.5
 
@@ -636,7 +636,7 @@ class TRexEnv:
             total_reward += -95
 
         if torso_pos[2] < hip_pos[2]:
-            total_reward += -20
+            total_reward += -45
 
         if abs(torso_pos[1]) > .1:
             total_reward += -50
