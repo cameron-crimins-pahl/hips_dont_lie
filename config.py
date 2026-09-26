@@ -9,7 +9,9 @@ import os
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # ── MuJoCo XML model ──────────────────────────────────────────────────────────
-XML_PATH = os.path.join(BASE_DIR, "trexml_GOLD22.xml")
+# TREX_XML overrides the body for one command, e.g. to render an old checkpoint with the body it was
+# trained on:  TREX_XML=trexml_GOLD22.xml uv run python make_videos.py --model ...
+XML_PATH = os.path.join(BASE_DIR, os.environ.get("TREX_XML", "trexml_GOLD22_7500kg_pd.xml"))
 
 # ── Output directories (use /scratch for speed; copied home when done) ────────
 SCRATCH_ROOT = os.environ.get("SCRATCH_DIR", os.path.join(BASE_DIR, "scratch"))

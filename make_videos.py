@@ -62,7 +62,7 @@ def build_parser():
     p.add_argument("--outdir", default=None,
                    help="output dir (default: TEST_VIDEOS_DIR from config)")
     p.add_argument("--max-steps", type=int, default=500, help="frames per video")
-    p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--fps", type=int, default=60)
     p.add_argument("--speed", type=float, default=None,
                    help="playback speed vs simulated real time at ANY --fps, e.g. "
                         "'--fps 60 --speed 1' = smooth 60 fps at true real time, "

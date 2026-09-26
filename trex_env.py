@@ -10,6 +10,14 @@ np.random.seed(42)
 
 SUBSTEPS_PER_STEP = 10
 
+# Smoothness/effort penalties, applied only with joint-angle (PD) actuators.
+ACTION_RATE_WEIGHT = 5.0   # x sum of squared change in each joint command between steps
+EFFORT_WEIGHT = 5.0        # x sum of squared joint torque as a fraction of that joint's max
+
+
+def uses_position_control(model):
+    return bool(np.any(model.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE))
+
 
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
@@ -18,6 +26,18 @@ class TRexEnv:
         self.model = mujoco.MjModel.from_xml_path(xml_path)
         self.data = mujoco.MjData(self.model)
         self.xml_path = xml_path
+
+        self.position_control = uses_position_control(self.model)
+        if self.position_control:
+            m = self.model
+            self.pd_ids = np.flatnonzero(m.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE)
+            self.pd_lo = m.actuator_ctrlrange[self.pd_ids, 0].copy()
+            self.pd_hi = m.actuator_ctrlrange[self.pd_ids, 1].copy()
+            q0 = m.qpos0[m.jnt_qposadr[m.actuator_trnid[self.pd_ids, 0]]]
+            self.pd_ref = np.clip(q0, self.pd_lo, self.pd_hi)
+            self.pd_max_force = m.actuator_forcerange[self.pd_ids, 1].copy()
+        self.prev_action = np.zeros(self.model.nu)
+        self.action_before = np.zeros(self.model.nu)
 
         self.step_limit = 1000
         self.current_step = 0
@@ -121,14 +141,17 @@ class TRexEnv:
         next_target_pos, _ = self.footprints[next_idx]
         hip_to_next_target = next_target_pos - self.data.geom_xpos[self.model.geom("HIPS").id]
 
-        self.observation = np.concatenate([
+        parts = [
             qpos,
             qvel,
             foot_to_target,
             hip_to_next_target,
             [phase],
             [self.data.qpos[2]],
-        ])
+        ]
+        if self.position_control:
+            parts.append(self.prev_action)
+        self.observation = np.concatenate(parts)
 
         return np.nan_to_num(self.observation, 0.0)
 
@@ -137,6 +160,8 @@ class TRexEnv:
         self.data.qvel[:] = 0.0
         mujoco.mj_forward(self.model, self.data)
         self.data.ctrl[:] = 0.0
+        self.prev_action = np.zeros(self.model.nu)
+        self.action_before = np.zeros(self.model.nu)
         self.current_step = 0
         self.last_step_side = None
         self.last_foot_positions = {"Left": None, "Right": None}
@@ -240,8 +265,20 @@ class TRexEnv:
             return weighted_com / total_mass
         return np.zeros(3)
 
+    def _action_to_ctrl(self, action):
+        if not self.position_control:
+            return action
+        # Action 0 = reference standing pose; +1 / -1 = the joint's upper / lower limit.
+        ctrl = np.array(action, dtype=float, copy=True)
+        a = ctrl[self.pd_ids]
+        ctrl[self.pd_ids] = np.where(a >= 0, self.pd_ref + a * (self.pd_hi - self.pd_ref),
+                                     self.pd_ref + a * (self.pd_ref - self.pd_lo))
+        return ctrl
+
     def step(self, action):
-        self.data.ctrl[:] = action
+        self.action_before = self.prev_action
+        self.prev_action = np.array(action, dtype=float, copy=True)
+        self.data.ctrl[:] = self._action_to_ctrl(action)
         for k in range(SUBSTEPS_PER_STEP):
             mujoco.mj_step(self.model, self.data)
             if self.substep_hook is not None:
@@ -654,7 +691,13 @@ class TRexEnv:
 
             if ("tail6" in (g1, g2)) and any(x in g1 + g2 for x in ["floor"]):
 
-                total_reward -= 500 if self.total_env_steps > self.early_training_cutoff else -25
+                total_reward -= 500 if self.total_env_steps > self.early_training_cutoff else 25
+
+        if self.position_control:
+            a = np.asarray(action, dtype=float)[self.pd_ids]
+            total_reward -= ACTION_RATE_WEIGHT * np.sum((a - self.action_before[self.pd_ids]) ** 2)
+            effort = self.data.actuator_force[self.pd_ids] / self.pd_max_force
+            total_reward -= EFFORT_WEIGHT * np.sum(effort ** 2)
 
         self.bonus += total_reward
         return total_reward

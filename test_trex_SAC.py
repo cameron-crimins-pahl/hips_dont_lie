@@ -18,7 +18,7 @@ from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
     decorate_scene, draw_readouts, clear_trails,
 )
-from trex_env import TRexEnv, SUBSTEPS_PER_STEP
+from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control
 from config import (
     XML_PATH,
     SAVED_MODELS_DIR,
@@ -189,7 +189,7 @@ def build_mirror_maps(model):
     Sign-flip rule: a hinge flips iff its axis lies in the mirror (x-z) plane
     (axis x or z); y-axis hinges are preserved. Leg joints also swap L<->R.
     Must match TRexEnv._get_obs layout:
-        [qpos[3:], qvel, foot_to_target(3), hip_to_next_target(3), phase, qpos[2]]
+        [qpos[3:], qvel, foot_to_target(3), hip_to_next_target(3), phase, qpos[2]] (+ prev action, joint-angle models)
     """
     names, axes = [], []
     for j in range(model.njnt):
@@ -216,12 +216,14 @@ def build_mirror_maps(model):
     perm += [b + partner[i] for i in range(n)]; sgn += list(sign);  b += n   # hinge vels
     perm += [b, b + 1, b + 2];       sgn += [1, -1, 1];   b += 3    # foot_to_target: -y
     perm += [b, b + 1, b + 2];       sgn += [1, -1, 1];   b += 3    # hip_to_next_target: -y
-    perm += [b, b + 1];              sgn += [1, 1]                  # phase, height
-    obs_perm = np.array(perm)
-    obs_sign = np.array(sgn, dtype=np.float32)
+    perm += [b, b + 1];              sgn += [1, 1];       b += 2    # phase, height
 
     act_perm = np.array([0] + [1 + partner[i] for i in range(n)])  # actuator 0 = root
     act_sign = np.array([1.0] + list(sign), dtype=np.float32)
+    if uses_position_control(model):                                # previous action
+        perm += list(b + act_perm); sgn += list(act_sign)
+    obs_perm = np.array(perm)
+    obs_sign = np.array(sgn, dtype=np.float32)
     return obs_perm, obs_sign, act_perm, act_sign
 
 
@@ -679,6 +681,7 @@ def train_trex(resume_path=None):
             tensorboard_log=TENSORBOARD_LOG_DIR,
             ent_coef="auto",
             target_entropy=-float(env.action_space.shape[0]) * 0.5,
+            use_sde=uses_position_control(raw_env.model),   # smooth exploration (gSDE) for joint-angle models
             seed=int(os.environ.get("SEED", 0))
             # replay_buffer_class=MirrorReplayBuffer,
             # replay_buffer_kwargs=dict(mirror_maps=maps),
@@ -720,8 +723,8 @@ def train_trex(resume_path=None):
 
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
-    # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-182453-f34148c-50M")
+    train_trex(resume_path=None)
+    # train_trex(resume_path="best_models/sac-182453-f34148c-50M")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \

@@ -245,13 +245,15 @@ def _touchdowns(env):
 
 
 # ── one-time model / renderer setup ───────────────────────────────────────────
-def tune_force_scale(model, force_map=1.0e-4, force_width=0.06):
+def tune_force_scale(model, force_map=None, force_width=0.06):
     """
     GRF arrow scaling for a multi-tonne animal.
-    Arrow length is roughly force_magnitude * force_map, so:
-      arrows too LONG  -> lower  force_map (e.g. 5e-5)
-      arrows INVISIBLE -> raise  force_map (e.g. 3e-4)
+    Arrow length is roughly force_magnitude * force_map. By default the animal's
+    full body weight draws as a ~1.2 m arrow, whatever its mass; pass force_map
+    to override (lower = shorter arrows).
     """
+    if force_map is None:
+        force_map = 1.2 / (model.body_mass.sum() * 9.81)
     model.vis.map.force = force_map
     model.vis.scale.forcewidth = force_width
     model.vis.scale.contactwidth = 0.12
