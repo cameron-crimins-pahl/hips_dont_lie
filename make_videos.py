@@ -61,18 +61,17 @@ def build_parser():
                    help="comma list of overlays, or all/none/gait (default: all)")
     p.add_argument("--outdir", default=None,
                    help="output dir (default: TEST_VIDEOS_DIR from config)")
-    p.add_argument("--max-steps", type=int, default=500, help="frames per video")
+    p.add_argument("--max-steps", type=int, default=500,
+                   help="policy steps per video (20 steps = 1 s of simulated time; default 500 = 25 s)")
     p.add_argument("--fps", type=int, default=60)
-    p.add_argument("--speed", type=float, default=None,
-                   help="playback speed vs simulated real time at ANY --fps, e.g. "
-                        "'--fps 60 --speed 1' = smooth 60 fps at true real time, "
-                        "'--fps 50 --speed 0.25' = quarter-speed slow motion. "
-                        "Overrides --frames-per-step. Physics ticks 200x/s, so the slowest "
-                        "allowed speed is fps/200 (e.g. 0.3x at 60 fps).")
+    p.add_argument("--speed", type=float, default=1.0,
+                   help="playback speed vs simulated real time, at any --fps (default 1 = real time). "
+                        "e.g. '--speed 0.3' = slow motion. Physics ticks 200x/s, so the slowest "
+                        "allowed speed is fps/200 (0.3x at 60 fps). '--speed 0' switches to the "
+                        "old one-frame-per-step mode controlled by --frames-per-step.")
     p.add_argument("--frames-per-step", type=int, default=1, choices=[1, 2, 5, 10],
-                   help="frames rendered per policy step (default 1). Sim runs at 20 "
-                        "steps/s, so playback speed = fps / (20 * frames-per-step). "
-                        "e.g. 5 with --fps 50 = half speed, smooth.")
+                   help="only with --speed 0: frames rendered per policy step. Sim runs at 20 "
+                        "steps/s, so playback speed = fps / (20 * frames-per-step).")
     p.add_argument("--width", type=int, default=1920)
     p.add_argument("--height", type=int, default=1080)
     p.add_argument("--list-features", action="store_true",
