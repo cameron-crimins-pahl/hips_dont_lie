@@ -106,6 +106,7 @@
     
     <camera name="top" mode="targetbody" target="HIPS" pos="0 0 10" quat="1 0 0 0"/>
     <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/>
+    <camera name="fixed_track_middle" mode="targetbody" target="HIPS" pos="6.5 -13 1.87"/>
     
     
     <light pos="-0.5 0.5 3" dir="0 0 -1" directional="true"/>

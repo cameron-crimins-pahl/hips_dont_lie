@@ -3,6 +3,7 @@ import numpy as np
 import gymnasium as gym
 import cv2
 import mujoco
+import torch as th
 import glob, re
 from stable_baselines3 import SAC
 from stable_baselines3.common.env_util import make_vec_env
@@ -584,8 +585,23 @@ class VideoRecordingCallback(BaseCallback):
         print(f"Manual video saved: {video_path}", flush=True)
 
 
+class ClampSdeLogStd(BaseCallback):
+    """Keeps gSDE's exploration log-std inside the bounds SAC uses for ordinary exploration
+    ([-20, 2]). Stable-Baselines3 clamps log-std for ordinary SAC but not for gSDE, so an entry
+    that drifts below about -104 rounds to a noise scale of exactly 0 and the next noise sample
+    crashes with "Expected parameter scale ... GreaterThan(lower_bound=0.0)"."""
+    LOG_STD_MIN, LOG_STD_MAX = -20.0, 2.0
+
+    def _on_step(self) -> bool:
+        log_std = getattr(self.model.actor, "log_std", None)
+        if self.model.use_sde and log_std is not None:
+            with th.no_grad():
+                log_std.clamp_(self.LOG_STD_MIN, self.LOG_STD_MAX)
+        return True
+
+
 class HipYawLoggingCallback(BaseCallback):
-    """Logs hip yaw (world frame, degrees) to TensorBoard every log_freq
+    """Logs hip yaw (degrees, relative to the trackway direction) to TensorBoard every log_freq
     steps, so pelvic rotation drift shows up as an ordinary scalar trend
     over the whole run."""
     def __init__(self, log_freq=5000, verbose=0):
@@ -701,6 +717,8 @@ def train_trex(resume_path=None):
         VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
 
         HipYawLoggingCallback(log_freq=5000, verbose=1),
+
+        ClampSdeLogStd(),
         
         BestModelSaver(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR, eval_freq=25000, deterministic=True, render=False, verbose=1),
 
