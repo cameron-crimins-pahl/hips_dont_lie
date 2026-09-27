@@ -120,7 +120,7 @@ Videos are 1920×1080 at 60 fps in true real time by default. Useful options:
 | Option | Effect |
 |---|---|
 | `--cameras` | `diagonal`, `diag_front`, `front`, `top`, `fixed_track`, `track`, `follow_close`, `foot` (close-up of footprint 3) |
-| `--features` | Overlays: `hud`, `grf`, `trail`, `trackway`, `froude`, `chronogram`, `minimap`, `hipcompass`, or `all` / `none` / `gait` |
+| `--features` | Overlays: `hud`, `grf`, `trail`, `trackway`, `froude`, `chronogram`, `hipcompass`, `minimap`, or `all` / `none` / `gait`. `all` (the default) leaves out the minimap; add it with `all,minimap` |
 | `--speed 0.3` | Slow motion (slowest allowed at 60 fps) |
 | `--max-steps 300` | Length in policy steps (20 steps = 1 s) |
 

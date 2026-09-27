@@ -123,6 +123,19 @@ class TRexEnv:
         mujoco.mj_forward(self.model, scratch)
         self.track = TrackPath(scratch.geom_xpos[[self.model.geom(f"footprint{i}").id for i in range(1, 19)]])
 
+        # Start centred on the trackway and facing along it. The fossil prints' midline doesn't pass
+        # through the model's origin, and the sideways-offset penalties are measured from that midline.
+        assert self.model.jnt_type[0] == mujoco.mjtJoint.mjJNT_FREE
+        hip_id = self.model.geom("HIPS").id
+        _, heading, _ = self.track.project(scratch.geom_xpos[hip_id])
+        root_quat = np.empty(4)
+        mujoco.mju_mulQuat(root_quat, np.array([np.cos(heading / 2), 0.0, 0.0, np.sin(heading / 2)]), scratch.qpos[3:7])
+        scratch.qpos[3:7] = root_quat
+        mujoco.mj_kinematics(self.model, scratch)
+        _, heading, offset = self.track.project(scratch.geom_xpos[hip_id])
+        scratch.qpos[0:2] -= offset * np.array([-np.sin(heading), np.cos(heading)])
+        self.spawn_qpos = scratch.qpos.copy()
+
         self.prev_action = np.zeros(self.model.nu)
         self.action_before = np.zeros(self.model.nu)
 
@@ -259,6 +272,7 @@ class TRexEnv:
 
     def reset(self):
         mujoco.mj_resetData(self.model, self.data)
+        self.data.qpos[:] = self.spawn_qpos
         self.data.qvel[:] = 0.0
         mujoco.mj_forward(self.model, self.data)
         self.data.ctrl[:] = 0.0

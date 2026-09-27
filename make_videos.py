@@ -22,7 +22,7 @@ python make_videos.py --model saved_models/trex_sac_10000000_steps.zip --cameras
 python make_videos.py --model saved_models/trex_sac_final.zip           --cameras side
 
 Feature tokens: hud, grf, trail, trackway, froude, chronogram
-  aliases: 'all', 'none', 'gait' (= froude + chronogram)
+  aliases: 'all' (everything except minimap), 'none', 'gait' (= froude + chronogram)
 Run `python make_videos.py --list-features` for the annotated list.
 """
 import argparse
@@ -43,7 +43,8 @@ FEATURE_HELP = {
     "trackway":   "footprints light up green as the correct foot lands",
     "froude":     "speed / Froude number / WALK-RUN verdict (top-right)",
     "chronogram": "scrolling footfall gait strip (bottom)",
-    "minimap":    "top-down trackway: target prints vs prints actually made",
+    "minimap":    "top-down trackway: target prints vs prints actually made (not in 'all'; add it by name)",
+    "hipcompass": "hip yaw relative to the trackway direction (top-right)",
 }
 
 
@@ -58,7 +59,8 @@ def build_parser():
                    help="comma list (default: fixed_track,side,front). "
                         "options: diagonal,target,side,front,top,fixed_track")
     p.add_argument("--features", default="all",
-                   help="comma list of overlays, or all/none/gait (default: all)")
+                   help="comma list of overlays, or all/none/gait (default: all = everything except "
+                        "minimap; use 'all,minimap' to include it)")
     p.add_argument("--outdir", default=None,
                    help="output dir (default: TEST_VIDEOS_DIR from config)")
     p.add_argument("--max-steps", type=int, default=500,
@@ -86,7 +88,7 @@ def main():
         print("Available features:")
         for k in ALL_FEATURES:
             print(f"  {k:<11} {FEATURE_HELP[k]}")
-        print("  aliases: all, none, gait (= froude + chronogram)")
+        print("  aliases: all (everything except minimap), none, gait (= froude + chronogram)")
         return
 
     if not args.model:

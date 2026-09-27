@@ -41,14 +41,16 @@ CAMERA = "fixed_track"
 #   trackway   footprints light up on contact      (update_trackway_colors)
 #   froude     speed / Froude / WALK-RUN readout   (draw_readouts)
 #   chronogram footfall gait strip                 (draw_readouts)
-#   minimap    top-down trackway: target vs actual (draw_readouts)
+#   minimap    top-down trackway: target vs actual (draw_readouts); opt-in, not part of 'all'
 #  swingpath - the visualizer for the swing path of the foot in the x/z planes
 ALL_FEATURES = ("hud", "grf", "trail", "trackway", "froude", "chronogram", "minimap", "hipcompass")
+OPT_IN_FEATURES = ("minimap",)  # drawn only when named explicitly, e.g. --features all,minimap
+DEFAULT_FEATURES = frozenset(f for f in ALL_FEATURES if f not in OPT_IN_FEATURES)
 
 
 @dataclass
 class RenderConfig:
-    features: frozenset = frozenset(ALL_FEATURES)
+    features: frozenset = DEFAULT_FEATURES
     cameras: tuple = ("diagonal", "target", "side", "front", "top", "fixed_track")
     max_steps: int = 500
     fps: int = 20
@@ -102,7 +104,7 @@ def get_run_tag():
 
 def resolve_features(tokens):
     """Comma-string or list -> validated feature set.
-    Special tokens: 'all', 'none', 'gait' (= froude + chronogram)."""
+    Special tokens: 'all' (everything except the opt-in minimap), 'none', 'gait' (= froude + chronogram)."""
     if isinstance(tokens, str):
         tokens = tokens.split(",")
     out = set()
@@ -111,7 +113,7 @@ def resolve_features(tokens):
         if not t:
             continue
         if t == "all":
-            out |= set(ALL_FEATURES)
+            out |= DEFAULT_FEATURES
         elif t == "none":
             out = set()
         elif t == "gait":
