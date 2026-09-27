@@ -44,9 +44,10 @@ def _is_ground(name):
 
 def draw_hip_compass(frame, env, rect=None):
     """
-    Top-down compass: arrow shows current hip yaw (world frame, Z dropped).
-    A persistent offset from the reference line (rather than oscillation
-    around it) suggests a structural pelvic rotation, not just gait sway.
+    Top-down compass: arrow shows current hip yaw relative to the trackway's
+    direction at the hips (Z dropped). A persistent offset from the reference
+    line (rather than oscillation around it) suggests a structural pelvic
+    rotation, not just gait sway.
     """
     H, W = frame.shape[:2]
     if rect is None:
@@ -58,14 +59,15 @@ def draw_hip_compass(frame, env, rect=None):
 
     hip_xmat = env.data.xmat[env.model.body("HIPS").id].reshape(3, 3)
     hip_forward = hip_xmat[:, 0]
-    hip_yaw = np.arctan2(hip_forward[1], hip_forward[0])
+    _, path_heading, _ = env.track.project(env.data.geom_xpos[env.model.geom("HIPS").id])
+    hip_yaw = np.arctan2(hip_forward[1], hip_forward[0]) - path_heading
 
     font = cv2.FONT_HERSHEY_DUPLEX
     cv2.circle(frame, (cx, cy), R + 8, (24, 24, 24), -1)
     cv2.circle(frame, (cx, cy), R + 8, (90, 90, 90), 1)
     cv2.putText(frame, "HIP YAW", (x0, y0 - 6), font, 0.4, (200, 200, 200), 1)
 
-    # dim reference line = "true forward" (world +x)
+    # dim reference line = "true forward" (along the trackway)
     cv2.line(frame, (cx, cy), (int(cx + R), cy), (90, 90, 90), 1)
 
     # live arrow
@@ -353,8 +355,9 @@ def decorate_scene(renderer, env):
     # ground-projected CoM dot, colored to agree with the STABILITY HUD row
     foot_L = env.data.xpos[env.model.body("toe_3_1_L").id]
     foot_R = env.data.xpos[env.model.body("toe_3_1_R").id]
-    midfoot_x = 0.5 * (foot_L[0] + foot_R[0])
-    ahead = com[0] - midfoot_x
+    _, path_heading, _ = env.track.project(env.data.geom_xpos[env.model.geom("HIPS").id])
+    midfoot = 0.5 * (foot_L[:2] + foot_R[:2])
+    ahead = (com[:2] - midfoot) @ np.array([np.cos(path_heading), np.sin(path_heading)])
     dot_rgba = (0.10, 1.00, 0.20, 0.9) if ahead > 0.3 else (1.00, 0.20, 0.20, 0.9)
     _sphere(scene, [com[0], com[1], 0.03], 0.12, dot_rgba)
     _connector(scene, com, [com[0], com[1], 0.03], 0.01, (1.0, 1.0, 1.0, 0.4))
@@ -362,7 +365,7 @@ def decorate_scene(renderer, env):
 
 # ── 2D overlay: Froude verdict + chronogram (call AFTER add_height_overlay) ───
 def _froude(env):
-    v = float(env.data.qvel[0])
+    v = env.path_speed()
     L = max(float(env.data.geom_xpos[env.model.geom("HIPS").id][2]), 0.1)
     # Smooth by simulated time (tau ~0.5 s) so the label doesn't flicker and
     # behaves the same however many frames are rendered per policy step.
@@ -397,9 +400,11 @@ def draw_readouts(frame, env, show_froude=True, show_chronogram=True,
         row("FROUDE", f"{fr:.2f}", 1)
         row("GAIT", verdict, 2, vcolor)
 
-    # minimap owns the bottom strip; chronogram stacks above it when both are on
+    # a strip-shaped minimap owns the bottom edge, so the chronogram stacks above it;
+    # a corner-box minimap sits bottom-right and leaves the chronogram in place
     if show_chronogram:
-        _draw_chronogram(frame, env, bottom_pad=250 if show_minimap else 64)
+        strip = show_minimap and _minimap_layout(frame, env)[1]
+        _draw_chronogram(frame, env, bottom_pad=250 if strip else 64)
     if show_minimap:
         draw_minimap(frame, env)
     return frame
@@ -415,6 +420,32 @@ def _targets_xy(env, n_prints=18):
     return env._fp_xy
 
 
+def _minimap_layout(frame, env, n_prints=18, pad_m=1.2):
+    """Panel rect for the minimap and whether it is a bottom strip.
+    Long, narrow trackways get the full-width bottom strip; curved ones get a
+    box in the bottom-right corner shaped to the trackway, so it isn't squashed."""
+    H, W = frame.shape[:2]
+    T = _targets_xy(env, n_prints)
+    span_x = np.ptp(T[:, 0]) + 2 * pad_m
+    span_y = np.ptp(T[:, 1]) + 2 * pad_m
+    strip_w, strip_h = int(0.88 * W), int(150 * H / 1080)
+    if span_x / span_y >= strip_w / strip_h / 2:      # strip scale is at least half its width-limited scale
+        return (int(0.06 * W), H - int(185 * H / 1080), strip_w, strip_h), True
+    h = int(0.36 * H)
+    w = min(int(h * span_x / span_y), int(0.45 * W))
+    h = min(h, int(w * span_y / span_x)) if w == int(0.45 * W) else h
+    margin = int(30 * H / 1080)
+    return (W - w - margin, H - h - margin, w, h), False
+
+
+def _path_headings(T):
+    """Direction of travel at each print (radians, world frame), from its neighbours."""
+    prev = np.vstack([T[:1], T[:-1]])
+    nxt = np.vstack([T[1:], T[-1:]])
+    d = nxt - prev
+    return np.arctan2(d[:, 1], d[:, 0])
+
+
 def draw_minimap(frame, env, n_prints=18, rect=None, pad_m=1.2, show_error=True):
     """
     Bird's-eye trackway panel.
@@ -428,8 +459,8 @@ def draw_minimap(frame, env, n_prints=18, rect=None, pad_m=1.2, show_error=True)
     convention used everywhere else in this module.
     """
     H, W = frame.shape[:2]
-    if rect is None:                                  # bottom-spanning strip
-        rect = (int(0.06 * W), H - 185, int(0.88 * W), 150)
+    if rect is None:
+        rect, _ = _minimap_layout(frame, env, n_prints, pad_m)
     x0, y0, w, h = rect
 
     font = cv2.FONT_HERSHEY_DUPLEX
@@ -449,22 +480,24 @@ def draw_minimap(frame, env, n_prints=18, rect=None, pad_m=1.2, show_error=True)
         py = y0 + h / 2 - (p[1] - cy) * s             # flip so +y is up on screen
         return int(round(px)), int(round(py))
 
-    cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), (24, 24, 24), -1)
+    x0c, y0c = max(x0, 0), max(y0, 0)                 # translucent panel so the scene shows through
+    roi = frame[y0c:y0 + h, x0c:x0 + w]
+    roi[:] = (0.25 * roi + 0.75 * 24).astype(frame.dtype)
     cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), (90, 90, 90), 1)
     cv2.putText(frame, "TRACKWAY (top-down)", (x0 + 6, y0 - 6), font, 0.45, (200, 200, 200), 1)
 
-    # midline of the trackway, for lateral reference
-    ml_a, ml_b = tf((xmin, 0.0)), tf((xmax, 0.0))
-    cv2.line(frame, ml_a, ml_b, (60, 60, 60), 1)
+    # trackway centreline (midpoints between consecutive prints), for lateral reference
+    centre = np.vstack([T[:1], 0.5 * (T[:-1] + T[1:]), T[-1:]])
+    cv2.polylines(frame, [np.array([tf(p) for p in centre], np.int32)], False, (70, 70, 70), 1, cv2.LINE_AA)
 
     r_t = max(int(0.22 * s), 4)                       # ~22 cm print, in pixels
+    heading = _path_headings(T)
 
-    # target prints
+    # target prints, each pointing along the path (screen y is flipped, so negate the angle)
     for i in range(n_prints):
         side_col = L_col if (i + 1) % 2 == 1 else R_col
-        poly = _footprint_polygon(tf(T[i]), r_t, heading_rad=0.0)  # heading=0 = pointing +y (screen up)
-        cv2.polylines(frame, [poly], isClosed=True, color=side_col, thickness=1)
-        # cv2.circle(frame, tf(T[i]), r_t, side_col, 1)
+        poly = _footprint_polygon(tf(T[i]), r_t, heading_rad=-heading[i])
+        cv2.polylines(frame, [poly], isClosed=True, color=side_col, thickness=1, lineType=cv2.LINE_AA)
 
     landings = _touchdowns(env)
     used = set()

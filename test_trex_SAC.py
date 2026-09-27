@@ -273,11 +273,16 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
     hip_forward = hip_xmat[:, 0]
     hip_yaw = np.arctan2(hip_forward[1], hip_forward[0])
 
-    yaw_rad = np.arctan2(env.head_forward_vector[1], env.head_forward_vector[0])
-    yaw_deg = np.degrees(yaw_rad) % 360
+    # head direction relative to the trackway's direction at the skull (+ = turned left)
+    skull_forward = env.data.xmat[env.model.body("skull").id].reshape(3, 3)[:, 0]
+    _, skull_path_heading, _ = env.track.project(skull_pos)
+    yaw_rad = np.arctan2(skull_forward[1], skull_forward[0]) - skull_path_heading
+    yaw_deg = np.degrees(np.arctan2(np.sin(yaw_rad), np.cos(yaw_rad)))
 
     com_pos = env.data.subtree_com[0]
-    com_offset_x = com_pos[0] - ((foot_L + foot_R) / 2)[0]
+    _, path_heading, hip_off = env.track.project(hip_pos)
+    path_dir = np.array([np.cos(path_heading), np.sin(path_heading)])
+    com_offset_x = (com_pos[:2] - ((foot_L + foot_R) / 2)[:2]) @ path_dir  # along the trackway
 
     font = cv2.FONT_HERSHEY_DUPLEX
     f_scale, f_thick, margin_x, line_h = 0.55, 1, 40, 24
@@ -297,14 +302,14 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("CAMERA", camera or CAMERA, 1)
-    draw_row("HEAD DIR", f"{yaw_deg:.1f}deg", 2)
+    draw_row("HEAD DIR", f"{yaw_deg:+.1f}deg", 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
-    draw_row("HIP Y-OFF", f"{-abs(hip_pos[1]):.2f}m", 5)
+    draw_row("HIP Y-OFF", f"{-abs(hip_off):.2f}m", 5)
     draw_row("CoM HEIGHT", f"{com_pos[2]:.2f}m", 6)
     draw_row("HIP HEIGHT", f"{hip_pos[2]:.2f}m", 7)
     draw_row("LOW VEL TIMESTEPS", f"{env.low_velocity_steps:.2f}", 8)
-    draw_row("HIP VEL", f"{env.data.qvel[0]:.2f}", 9)
+    draw_row("HIP VEL", f"{env.path_speed():.2f}", 9)
     balance_color = (0, 255, 0) if com_offset_x > 0.3 else (0, 0, 255)
     draw_row("STABILITY", f"{com_offset_x:.2f}m ahead of feet", 10, balance_color)
     draw_row("FORWARD DELTA", f"{env.skull_score:.2f}", 11)
@@ -373,10 +378,13 @@ class TRexGymWrapper(gym.Env):
     def get_hip_yaw_deg(self):
         """Callable via VecEnv.env_method so it works under SubprocVecEnv,
         where the underlying TRexEnv lives in a worker process and can't be
-        reached through `.envs[0]` (DummyVecEnv-only attribute)."""
+        reached through `.envs[0]` (DummyVecEnv-only attribute).
+        Measured from the trackway's direction at the hips (0 = facing along the path)."""
         hip_xmat = self.env.data.xmat[self.env.model.body("HIPS").id].reshape(3, 3)
         hip_forward = hip_xmat[:, 0]
-        return float(np.degrees(np.arctan2(hip_forward[1], hip_forward[0])))
+        _, path_heading, _ = self.env.track.project(self.env.data.geom_xpos[self.env.model.geom("HIPS").id])
+        rel = np.arctan2(hip_forward[1], hip_forward[0]) - path_heading
+        return float(np.degrees(np.arctan2(np.sin(rel), np.cos(rel))))
 
     def close(self):
         self.env.close()

@@ -19,6 +19,88 @@ def uses_position_control(model):
     return bool(np.any(model.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE))
 
 
+class TrackPath:
+    """Centreline of the target trackway, used to measure progress, direction and sideways drift
+    along the path instead of along the world x axis.
+
+    The line passes through the midline point beside every print: the four fossil prints are
+    projected onto their own straight fit line, and each later print is moved sideways toward the
+    other foot by the half-gauge that makes the midline smoothest (footprint1 is a left foot;
+    sides alternate). A smooth curve (centripetal Catmull-Rom) runs through those points and
+    continues straight for `extend` metres past both ends. Arc length s is zero level with the
+    world origin, so on the straight start s is about x.
+    """
+
+    N_FOSSIL = 4
+
+    def __init__(self, prints_xy, extend=10.0, spacing=0.15):
+        P = np.asarray(prints_xy, dtype=float)[:, :2]
+        F = P[:self.N_FOSSIL]
+        d0 = (F[2] - F[0]) + (F[3] - F[1])  # left and right strides, so the gauge doesn't tilt it
+        d0 /= np.linalg.norm(d0)
+        base = F.mean(0)
+        fossil = base + np.outer((F - base) @ d0, d0)
+
+        Q = P[self.N_FOSSIL:]
+        idx = np.arange(self.N_FOSSIL, len(P))
+        d = P[np.minimum(idx + 1, len(P) - 1)] - P[idx - 1]
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        side = np.where(idx % 2 == 0, 1.0, -1.0)  # +1 = left foot
+        w = side[:, None] * np.stack([-d[:, 1], d[:, 0]], axis=1)  # toward that foot's side
+        d2 = lambda X: X[:-2] - 2 * X[1:-1] + X[2:]
+        half_gauge = float(np.sum(d2(Q) * d2(w)) / np.sum(d2(w) ** 2))
+        centres = np.vstack([fossil, Q - half_gauge * w])
+        d1 = centres[-1] - centres[-2]
+        d1 /= np.linalg.norm(d1)
+        knots = np.vstack([centres[0] - extend * d0, centres, centres[-1] + extend * d1])
+
+        self.points = self._catmull_rom(knots, spacing)
+        self.half_gauge = half_gauge
+        self.seg = np.diff(self.points, axis=0)
+        self.seg_len = np.linalg.norm(self.seg, axis=1)
+        # direction at each vertex (average of the segments either side), so heading varies
+        # continuously along the line rather than jumping between segments
+        u = self.seg / self.seg_len[:, None]
+        v = np.vstack([u[:1], u[:-1] + u[1:], u[-1:]])
+        self.vertex_heading = np.unwrap(np.arctan2(v[:, 1], v[:, 0]))
+        self.s = np.concatenate([[0.0], np.cumsum(self.seg_len)])
+        self.s -= self.project(np.zeros(2))[0]
+
+    @staticmethod
+    def _catmull_rom(knots, spacing):
+        """Centripetal Catmull-Rom spline through knots, sampled about every `spacing` metres."""
+        K = np.vstack([2 * knots[0] - knots[1], knots, 2 * knots[-1] - knots[-2]])
+        out = []
+        for i in range(1, len(K) - 2):
+            p = K[i - 1:i + 3]
+            t = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1) ** 0.5)])
+            for u in np.linspace(t[1], t[2], max(2, int(np.ceil(np.linalg.norm(p[2] - p[1]) / spacing))),
+                                 endpoint=False):
+                A = [((t[j + 1] - u) * p[j] + (u - t[j]) * p[j + 1]) / (t[j + 1] - t[j]) for j in range(3)]
+                B = [((t[j + 2] - u) * A[j] + (u - t[j]) * A[j + 1]) / (t[j + 2] - t[j]) for j in range(2)]
+                out.append(((t[2] - u) * B[0] + (u - t[1]) * B[1]) / (t[2] - t[1]))
+        out.append(knots[-1])
+        return np.array(out)
+
+    def project(self, xy):
+        """Arc length, heading (radians, CCW from +x) and signed sideways offset (+ = left of the
+        direction of travel) of the nearest centreline point. xy: one point or an (N, 2+) array."""
+        p = np.asarray(xy, dtype=float)
+        single = p.ndim == 1
+        p = np.atleast_2d(p)[:, :2]
+        rel = p[:, None, :] - self.points[None, :-1, :]
+        t = np.clip(np.einsum("nmk,mk->nm", rel, self.seg) / self.seg_len ** 2, 0.0, 1.0)
+        off = rel - t[..., None] * self.seg
+        k = np.argmin(np.einsum("nmk,nmk->nm", off, off), axis=1)
+        n = np.arange(len(p))
+        tk = t[n, k]
+        s = self.s[k] + tk * self.seg_len[k]
+        h = self.vertex_heading[k] + tk * (self.vertex_heading[k + 1] - self.vertex_heading[k])
+        normal = np.stack([-self.seg[k, 1], self.seg[k, 0]], axis=1) / self.seg_len[k, None]
+        lateral = np.einsum("nk,nk->n", off[n, k], normal)
+        return (s[0], h[0], lateral[0]) if single else (s, h, lateral)
+
+
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
         self.substep_hook = None  # video-only: called as hook(k) after substep k of each step
@@ -36,6 +118,11 @@ class TRexEnv:
             q0 = m.qpos0[m.jnt_qposadr[m.actuator_trnid[self.pd_ids, 0]]]
             self.pd_ref = np.clip(q0, self.pd_lo, self.pd_hi)
             self.pd_max_force = m.actuator_forcerange[self.pd_ids, 1].copy()
+
+        scratch = mujoco.MjData(self.model)
+        mujoco.mj_forward(self.model, scratch)
+        self.track = TrackPath(scratch.geom_xpos[[self.model.geom(f"footprint{i}").id for i in range(1, 19)]])
+
         self.prev_action = np.zeros(self.model.nu)
         self.action_before = np.zeros(self.model.nu)
 
@@ -65,7 +152,8 @@ class TRexEnv:
         self._prev_index = 0
         self.last_plant_step = 0
         self.stride_intervals = []
-        self.swing_dist = {"Left": 0.0, "Right": 0.0}
+        self.step_error = {"Left": None, "Right": None}
+        self.last_plant_index = -1
         self.v_filt = 0.0
         self.last_fold_asym =0
         self.last_fold_penalty=0
@@ -76,11 +164,10 @@ class TRexEnv:
         self._get_obs()
         self.observation_size = self.observation.shape[0]
         self.action_size = self.model.nu
-        self.last_hip_x = 0.0
-        self.last_skull_y = 0.0
-        self.last_torso1_y = 0.0
+        self.last_hip_s = 0.0
+        self.last_skull_off = 0.0
+        self.last_torso1_off = 0.0
 
-        self.head_forward_vector = [0, 0, 3]
         self.max_torque = 0
         self.bonus = 0
         self.foot = "Left"
@@ -113,12 +200,12 @@ class TRexEnv:
 
         if not hasattr(self, "skull_score"):
             self.skull_score = 0
-        if not hasattr(self, "last_hip_x"):
-            self.last_hip_x = 0
+        if not hasattr(self, "last_hip_s"):
+            self.last_hip_s = 0
         if not hasattr(self, "index"):
             self.index = 0
-        if not hasattr(self, "last_skull_y"):
-            self.last_skull_y = 0.0
+        if not hasattr(self, "last_skull_off"):
+            self.last_skull_off = 0.0
         if not hasattr(self, "last_skull_z"):
             self.last_skull_z = 0.0
 
@@ -139,7 +226,22 @@ class TRexEnv:
 
         next_idx = min(self.index + 1, len(self.footprints) - 1)
         next_target_pos, _ = self.footprints[next_idx]
-        hip_to_next_target = next_target_pos - self.data.geom_xpos[self.model.geom("HIPS").id]
+        hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
+        hip_to_next_target = next_target_pos - hip_pos
+
+        # Express everything that depends on which way the world faces relative to the trackway's
+        # direction at the hips, so every stretch of a curving path looks like the straight start.
+        # qpos[:4] is the root orientation and qvel[:2] its horizontal velocity; the root's angular
+        # velocity (qvel[3:6]) is already in the body frame.
+        _, heading, _ = self.track.project(hip_pos)
+        c, s = np.cos(heading), np.sin(heading)
+        to_path = np.array([[c, s], [-s, c]])
+        root_quat = np.empty(4)
+        mujoco.mju_mulQuat(root_quat, np.array([np.cos(heading / 2), 0.0, 0.0, -np.sin(heading / 2)]), qpos[:4])
+        qpos[:4] = root_quat
+        qvel[:2] = to_path @ qvel[:2]
+        foot_to_target[:2] = to_path @ foot_to_target[:2]
+        hip_to_next_target[:2] = to_path @ hip_to_next_target[:2]
 
         parts = [
             qpos,
@@ -168,15 +270,12 @@ class TRexEnv:
         self.index = 0
         self.chain_score = 0.0
         self.dist_to_footprint = 0
-        self.last_hip_x = 0.0
-        self.last_skull_y = 0.0
         self.last_skull_z = 0.0
         self.foot = "Left"
         self.steppe = "footprint1"
         self.low_velocity_steps = 0
         self.foot_contact_ticker = {}
         self.footprint_dwell_history = {}
-        self.last_torso1_y = 0.0
 
         self.last_this_peak = 0
         self.last_other_peak = 0
@@ -185,7 +284,8 @@ class TRexEnv:
         self.last_fold_target_side = ""
         self.last_fold_stance_side = ""
 
-        self.swing_dist = {"Left": 0.0, "Right": 0.0}
+        self.step_error = {"Left": None, "Right": None}
+        self.last_plant_index = -1
         self.prev_swing_xy = None
         self.metatarsal_peak = {"Left": 0.0, "Right": 0.0}
         self.last_fold_penalty =0
@@ -210,13 +310,17 @@ class TRexEnv:
             self.foot = snap["foot"]
             self.steppe = f"footprint{snap['index']+1}"
             print(f"INJECT at index {self.index}", flush=True)
-            hip = self.data.geom_xpos[self.model.geom("HIPS").id]
             skull = self.data.geom_xpos[self.model.geom("skull").id]
-            self.last_hip_x = hip[0]
-            self.last_skull_y = skull[1]
             self.last_skull_z = skull[2]
             if hasattr(self, "last_action"):
                 del self.last_action
+
+        # start the step-to-step trackers from where the body actually is along the trackway
+        s, _, lateral = self.track.project(np.array([
+            self.data.geom_xpos[self.model.geom(g).id] for g in ("HIPS", "skull", "torso1")]))
+        self.last_hip_s = s[0]
+        self.last_skull_off = lateral[1]
+        self.last_torso1_off = lateral[2]
 
         self._prev_index = self.index
 
@@ -252,6 +356,11 @@ class TRexEnv:
         if np.any(np.abs(self.data.qvel) > 1000.0):
             return True
         return False
+
+    def path_speed(self):
+        """Horizontal speed of the root along the trackway's direction at the hips (m/s)."""
+        _, heading, _ = self.track.project(self.data.geom_xpos[self.model.geom("HIPS").id])
+        return float(self.data.qvel[0] * np.cos(heading) + self.data.qvel[1] * np.sin(heading))
 
     def get_center_of_mass(self):
         total_mass = 0
@@ -431,6 +540,7 @@ class TRexEnv:
         contact_detected = contact_count > 0
 
         if contact_detected:
+            hit = self.index
             self.feet_contact = target_pos
             self.footprint_score = target_side
 
@@ -463,18 +573,20 @@ class TRexEnv:
 
             swing_xy = swing_pos[:2]
 
-            if self.prev_swing_xy is not None:
+            # Step-length symmetry: compare this step with the other foot's step just before it.
+            # Each step is measured against the spacing of its target prints, which varies along a
+            # curving trackway, so landing exactly on every print is never penalised.
+            # (A foot resting on the final print re-triggers contact each step; count it once.)
+            if self.prev_swing_xy is not None and hit > 0 and hit != self.last_plant_index:
+                target_step = np.linalg.norm(target_pos[:2] - footprints[hit - 1][0][:2])
+                self.step_error[target_side] = np.linalg.norm(swing_xy - self.prev_swing_xy) - target_step
 
-                self.swing_dist[target_side] += np.linalg.norm(swing_xy - self.prev_swing_xy)
+                other = "Right" if target_side == "Left" else "Left"
+                if self.step_error[other] is not None and self.total_env_steps > self.early_training_cutoff:
+                    reward -= 3.0 * abs(self.step_error[target_side] - self.step_error[other])
 
             self.prev_swing_xy = np.copy(swing_xy)
-
-            other = "Right" if target_side == "Left" else "Left"
-
-            if self.swing_dist[other] > 0:
-                if self.total_env_steps > self.early_training_cutoff:
-                    reward -= 3.0 * abs(self.swing_dist[target_side] - self.swing_dist[other])
-                self.swing_dist[target_side] = 0.0
+            self.last_plant_index = hit
 
             if self.index > 1 and self.stride_intervals and self.total_env_steps > self.early_training_cutoff:
                 reward -= 4 * abs(interval - 20)
@@ -566,16 +678,8 @@ class TRexEnv:
 
     def _compute_reward(self, action):
 
-        v = self.data.qvel[0]
         tail6 = self.data.geom_xpos[self.model.geom("tail6").id]
         skull_pos = self.data.geom_xpos[self.model.geom("skull").id]
-
-        head_forward_vec = self.data.xaxis[self.model.geom("skull").id]
-        self.head_forward_vector = head_forward_vec
-        global_forward = np.array([1.0, 0.0, 0.0])
-        head_align = np.dot(head_forward_vec, global_forward)
-
-        head_forward_reward = 3 * max(head_align, 0.0)
 
         hip_pos = self.data.geom_xpos[self.model.geom("HIPS").id]
         torso_pos = self.data.geom_xpos[self.model.geom("torso1").id]
@@ -583,21 +687,30 @@ class TRexEnv:
 
         torso3_pos = self.data.geom_xpos[self.model.geom("torso3").id]
         tail1_pos = self.data.geom_xpos[self.model.geom("tail1").id]
+        torso2_pos = self.data.xpos[self.model.body("torso2").id]
+
+        # Progress, facing and sideways drift are measured along the trackway's centreline, not the
+        # world axes, so the same terms apply on the straight start and around the bend:
+        # s = distance along the path, off = sideways offset from it, dir = path direction there.
+        s, heading, off = self.track.project(np.array([hip_pos, skull_pos, torso_pos, torso3_pos, torso2_pos]))
+        hip_s, skull_s, torso1_s = s[:3]
+        skull_off, torso1_off, torso3_off = off[1:4]
+        hip_dir, skull_dir, torso2_dir = (np.array([np.cos(h), np.sin(h), 0.0]) for h in heading[[0, 1, 4]])
+        v = float(self.data.qvel[:3] @ hip_dir)  # speed along the path
 
         # fore_offset = abs(torso3_pos[1] - hip_pos[1])
         # aft_offset = abs(torso3_pos[1] - hip_pos[1])
 
         xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
         head_forward_vec = xmat[:, 0]
-        global_forward = np.array([1.0, 0.0, 0.0])
-        head_align = np.dot(head_forward_vec, global_forward)
+        head_align = np.dot(head_forward_vec, skull_dir)
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 85 * max(head_align, 0.0) - 5 * head_tilt_up
 
         # if self.total_env_steps > self.early_training_cutoff:
         hip_xmat = self.data.xmat[self.model.body("torso2").id].reshape(3, 3)
         hip_forward_vec = hip_xmat[:, 0]
-        hip_align = np.dot(hip_forward_vec, global_forward)
+        hip_align = np.dot(hip_forward_vec, torso2_dir)
         hip_tilt_up = max(0.0, hip_forward_vec[2])
 
         moving_forward = max(0.0, v) / 3.0
@@ -605,10 +718,9 @@ class TRexEnv:
 
         smoothness_weight = 2.5
 
-        skull_y = skull_pos[1]
-        last_skull_y = getattr(self, "last_skull_y", skull_y)
-        horizontal_delta = skull_y - last_skull_y
-        self.last_skull_y = skull_y
+        last_skull_off = getattr(self, "last_skull_off", skull_off)
+        horizontal_delta = skull_off - last_skull_off
+        self.last_skull_off = skull_off
         head_forward_reward += -abs(horizontal_delta) * 5
 
         skull_z = skull_pos[2]
@@ -617,10 +729,9 @@ class TRexEnv:
         self.last_skull_z = skull_z
         head_forward_reward += -abs(vertical_delta)
 
-        torso1_y = torso_pos[1]
-        last_torso1_y = getattr(self, "last_torso1_y", torso1_y)
-        t1_horizontal_delta = torso1_y - last_torso1_y
-        self.last_torso1_y = torso1_y
+        last_torso1_off = getattr(self, "last_torso1_off", torso1_off)
+        t1_horizontal_delta = torso1_off - last_torso1_off
+        self.last_torso1_off = torso1_off
 
         metatarsalL_angle = self.data.qpos[self.model.joint("metatarsalL_joint").qposadr[0]]
         metatarsalR_angle = self.data.qpos[self.model.joint("metatarsalR_joint").qposadr[0]]
@@ -645,13 +756,12 @@ class TRexEnv:
         if skull_pos[2] < neck2_pos[2]:
             total_reward += -100
 
-        if abs(skull_pos[1]) >.05:
+        if abs(skull_off) >.05:
             total_reward += -40
 
-        hip_x = hip_pos[0]
-        last_hip_x = getattr(self, 'last_hip_x', hip_x)
-        forward_delta = hip_x - last_hip_x
-        self.last_hip_x = hip_x
+        last_hip_s = getattr(self, 'last_hip_s', hip_s)
+        forward_delta = hip_s - last_hip_s
+        self.last_hip_s = hip_s
 
         if forward_delta > 0:
             total_reward += 175.0 * forward_delta
@@ -669,16 +779,16 @@ class TRexEnv:
         else:
             total_reward += -10
 
-        if skull_pos[0] < torso_pos[0]:
+        if skull_s < torso1_s:
             total_reward += -95
 
         if torso_pos[2] < hip_pos[2]:
             total_reward += -45
 
-        if abs(torso_pos[1]) > .1:
+        if abs(torso1_off) > .1:
             total_reward += -50
 
-        if abs(torso3_pos[1]) > .05:
+        if abs(torso3_off) > .05:
             total_reward += -100
 
         for i in range(self.data.ncon):
@@ -728,7 +838,7 @@ class TRexEnv:
                 if geom2_name in ["tail6"] and geom1_name == "floor":
                     return True
 
-            v = self.data.qvel[0]
+            v = self.path_speed()
 
             if v < 0.05:
 
