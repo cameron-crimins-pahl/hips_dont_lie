@@ -23,36 +23,39 @@ class TrackPath:
     """Centreline of the target trackway, used to measure progress, direction and sideways drift
     along the path instead of along the world x axis.
 
-    The line runs midway between the left and right prints (footprint1 is a left foot; sides
-    alternate). It is a smooth curve (centripetal Catmull-Rom) through the midpoint of each pair of
-    consecutive prints, which suits any gauge, narrow or wide, constant or varying (in a near
-    in-line trackway, prints scatter a centimetre or two either side of it). With a narrow gauge on
-    a tight bend those midpoints cut the corner far enough to put prints clearly (over 5 cm) on the
-    wrong side of the line; only then is it refined: each print is moved toward the other foot by the local
-    half-gauge (averaged over the print and its neighbours, which are opposite feet, so the shared
-    corner-cutting error cancels) and the curve is refitted through those points. The line
+    The line passes through the midline point beside every print: the four fossil prints are
+    projected onto their own straight fit line, and each later print is moved sideways toward the
+    other foot by the half-gauge that makes the midline smoothest (footprint1 is a left foot;
+    sides alternate). A smooth curve (centripetal Catmull-Rom) runs through those points and
     continues straight for `extend` metres past both ends. Arc length s is zero level with the
     world origin, so on the straight start s is about x.
     """
 
-    def __init__(self, prints_xy, extend=10.0, spacing=0.15, iterations=12, window=5):
-        P = np.asarray(prints_xy, dtype=float)[:, :2]
-        side = np.where(np.arange(len(P)) % 2 == 0, 1.0, -1.0)  # +1 = left foot
-        self._fit(0.5 * (P[:-1] + P[1:]), extend, spacing)
-        _, h, off = self.project(P)
-        if np.any(side * off < -0.05):  # a print clearly on the wrong side: narrow gauge on a tight bend
-            for _ in range(iterations):
-                half_gauge = np.convolve(np.pad(side * off, window // 2, mode="edge"), np.ones(window) / window, mode="valid")
-                self._fit(P - (side * half_gauge)[:, None] * np.stack([-np.sin(h), np.cos(h)], axis=1), extend, spacing)
-                _, h, off = self.project(P)
+    N_FOSSIL = 4
 
-    def _fit(self, centres, extend, spacing):
-        d0 = centres[1] - centres[0]
-        d1 = centres[-1] - centres[-2]
+    def __init__(self, prints_xy, extend=10.0, spacing=0.15):
+        P = np.asarray(prints_xy, dtype=float)[:, :2]
+        F = P[:self.N_FOSSIL]
+        d0 = (F[2] - F[0]) + (F[3] - F[1])  # left and right strides, so the gauge doesn't tilt it
         d0 /= np.linalg.norm(d0)
+        base = F.mean(0)
+        fossil = base + np.outer((F - base) @ d0, d0)
+
+        Q = P[self.N_FOSSIL:]
+        idx = np.arange(self.N_FOSSIL, len(P))
+        d = P[np.minimum(idx + 1, len(P) - 1)] - P[idx - 1]
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        side = np.where(idx % 2 == 0, 1.0, -1.0)  # +1 = left foot
+        w = side[:, None] * np.stack([-d[:, 1], d[:, 0]], axis=1)  # toward that foot's side
+        d2 = lambda X: X[:-2] - 2 * X[1:-1] + X[2:]
+        half_gauge = float(np.sum(d2(Q) * d2(w)) / np.sum(d2(w) ** 2))
+        centres = np.vstack([fossil, Q - half_gauge * w])
+        d1 = centres[-1] - centres[-2]
         d1 /= np.linalg.norm(d1)
         knots = np.vstack([centres[0] - extend * d0, centres, centres[-1] + extend * d1])
+
         self.points = self._catmull_rom(knots, spacing)
+        self.half_gauge = half_gauge
         self.seg = np.diff(self.points, axis=0)
         self.seg_len = np.linalg.norm(self.seg, axis=1)
         # direction at each vertex (average of the segments either side), so heading varies
@@ -97,14 +100,6 @@ class TrackPath:
         lateral = np.einsum("nk,nk->n", off[n, k], normal)
         return (s[0], h[0], lateral[0]) if single else (s, h, lateral)
 
-    def point_at(self, s):
-        """Centreline point (x, y) at arc length s."""
-        return np.array([np.interp(s, self.s, self.points[:, 0]), np.interp(s, self.s, self.points[:, 1])])
-
-    def heading_at(self, s):
-        """Direction of travel (radians, CCW from +x) at arc length s."""
-        return float(np.interp(s, self.s, self.vertex_heading))
-
 
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
@@ -126,28 +121,19 @@ class TRexEnv:
 
         scratch = mujoco.MjData(self.model)
         mujoco.mj_forward(self.model, scratch)
-        prints = scratch.geom_xpos[[self.model.geom(f"footprint{i}").id for i in range(1, 19)]]
-        self.track = TrackPath(prints)
-        self.print_s = self.track.project(prints)[0]  # arc length of each footprint along the trackway
+        self.track = TrackPath(scratch.geom_xpos[[self.model.geom(f"footprint{i}").id for i in range(1, 19)]])
 
-        # Start on the trackway's midline, with both the hips and the skull on it: the sideways-offset
-        # penalties are measured from that midline, which doesn't pass through the model's origin.
-        # (Facing exactly along the midline at the hips can leave the skull, 4.5 m ahead and already
-        # 5 cm off the body's axis in the standing pose, past its 5 cm limit.)
+        # Start centred on the trackway and facing along it. The fossil prints' midline doesn't pass
+        # through the model's origin, and the sideways-offset penalties are measured from that midline.
         assert self.model.jnt_type[0] == mujoco.mjtJoint.mjJNT_FREE
-        hip_id, skull_id = self.model.geom("HIPS").id, self.model.geom("skull").id
-        yaw = self.track.project(scratch.geom_xpos[hip_id])[1]
-        quat0 = scratch.qpos[3:7].copy()
+        hip_id = self.model.geom("HIPS").id
+        _, heading, _ = self.track.project(scratch.geom_xpos[hip_id])
         root_quat = np.empty(4)
-        for _ in range(4):
-            mujoco.mju_mulQuat(root_quat, np.array([np.cos(yaw / 2), 0.0, 0.0, np.sin(yaw / 2)]), quat0)
-            scratch.qpos[3:7] = root_quat
-            mujoco.mj_kinematics(self.model, scratch)
-            _, heading, offset = self.track.project(scratch.geom_xpos[hip_id])
-            scratch.qpos[0:2] -= offset * np.array([-np.sin(heading), np.cos(heading)])
-            mujoco.mj_kinematics(self.model, scratch)
-            hips, skull = scratch.geom_xpos[hip_id], scratch.geom_xpos[skull_id]
-            yaw -= self.track.project(skull)[2] / np.linalg.norm(skull[:2] - hips[:2])
+        mujoco.mju_mulQuat(root_quat, np.array([np.cos(heading / 2), 0.0, 0.0, np.sin(heading / 2)]), scratch.qpos[3:7])
+        scratch.qpos[3:7] = root_quat
+        mujoco.mj_kinematics(self.model, scratch)
+        _, heading, offset = self.track.project(scratch.geom_xpos[hip_id])
+        scratch.qpos[0:2] -= offset * np.array([-np.sin(heading), np.cos(heading)])
         self.spawn_qpos = scratch.qpos.copy()
 
         self.prev_action = np.zeros(self.model.nu)
