@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
-    decorate_scene, draw_readouts, clear_trails,
+    decorate_scene, draw_readouts, clear_trails, FOLLOW_CAMERAS, follow_camera,
 )
 from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control
 from config import (
@@ -134,7 +134,8 @@ def render_frame(renderer, env, camera, viz):
     set_vis_flags(renderer, grf=("grf" in feats))
     if "trackway" in feats:
         update_trackway_colors(env)            # sets geom_rgba -> before update_scene
-    renderer.update_scene(env.data, camera=camera)
+    scene_camera = follow_camera(env, FOLLOW_CAMERAS[camera]) if camera in FOLLOW_CAMERAS else camera
+    renderer.update_scene(env.data, camera=scene_camera)
     if "trail" in feats:
         decorate_scene(renderer, env)          # adds ribbon/dot -> after update_scene
     frame = renderer.render()
@@ -223,9 +224,8 @@ def build_mirror_maps(model):
 
     act_perm = np.array([0] + [1 + partner[i] for i in range(n)])  # actuator 0 = root
     act_sign = np.array([1.0] + list(sign), dtype=np.float32)
-    if uses_position_control(model):                                # previous action, gaze target
-        perm += list(b + act_perm); sgn += list(act_sign);   b += len(act_perm)
-        perm += [b, b + 1];              sgn += [1, -1];      b += 2    # skull_to_gaze: -y
+    if uses_position_control(model):                                # previous action
+        perm += list(b + act_perm); sgn += list(act_sign)
     obs_perm = np.array(perm)
     obs_sign = np.array(sgn, dtype=np.float32)
     return obs_perm, obs_sign, act_perm, act_sign
@@ -282,9 +282,6 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
     _, skull_path_heading, _ = env.track.project(skull_pos)
     yaw_rad = np.arctan2(skull_forward[1], skull_forward[0]) - skull_path_heading
     yaw_deg = np.degrees(np.arctan2(np.sin(yaw_rad), np.cos(yaw_rad)))
-    gaze = env.gaze_point - skull_pos[:2]               # where the reward wants the head to look
-    look_rad = np.arctan2(gaze[1], gaze[0]) - skull_path_heading
-    look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
 
     com_pos = env.data.subtree_com[0]
     _, path_heading, hip_off = env.track.project(hip_pos)
@@ -309,7 +306,7 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("CAMERA", camera or CAMERA, 1)
-    draw_row("HEAD DIR", f"{yaw_deg:+.1f}deg (look {look_deg:+.1f}deg)", 2)
+    draw_row("HEAD DIR", f"{yaw_deg:+.1f}deg", 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
     draw_row("HIP Y-OFF", f"{-abs(hip_off):.2f}m", 5)
@@ -624,7 +621,8 @@ class HipYawLoggingCallback(BaseCallback):
 # ──────────────────────────────────────────────────────────────────────────────
 def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
     """Render one video per camera for a saved .zip, honoring viz.features.
-    Output files are tagged with the model name so runs don't overwrite."""
+    Output files are tagged with the model name so runs don't overwrite.
+    Returns the paths of the videos written."""
     viz = viz or RenderConfig()
     output_dir = output_dir or TEST_VIDEOS_DIR
     os.makedirs(output_dir, exist_ok=True)
@@ -638,12 +636,15 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
     tag = os.path.splitext(os.path.basename(model_path))[0]
     print(f"[{tag}] features={sorted(viz.features)} cameras={list(viz.cameras)}", flush=True)
 
+    saved = []
     for camera_name in viz.cameras:
         video_path = os.path.join(output_dir, f"{tag}_{camera_name}.mp4")
         if record_policy_video(model, video_path, camera_name, viz):
             print(f"Saved {video_path}", flush=True)
+            saved.append(video_path)
         else:
             print(f"VideoWriter failed for {camera_name}, skipping.", flush=True)
+    return saved
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -755,8 +756,8 @@ def train_trex(resume_path=None):
 
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
-    train_trex(resume_path=None)
-    # train_trex(resume_path="best_models/sac-182453-f34148c-50M")
+    # train_trex(resume_path=None)
+    train_trex(resume_path="best_models/sac-185288-fe2ec82-12M")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \

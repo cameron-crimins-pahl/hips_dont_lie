@@ -7,19 +7,23 @@ Examples
 --------
 # everything on, a few cameras:
 python make_videos.py --model saved_models/trex_sac_final.zip \
-    --cameras side,front,fixed_track
+    --cameras follow_hips,front,fixed_track
 
 # clean biomechanics look: forces + gait diagram + Froude, no numeric HUD:
 python make_videos.py --model saved_models/best_model.zip \
-    --features grf,trail,gait --cameras side
+    --features grf,trail,gait --cameras follow_hips
+
+# for the paper: a journal-sized H.264 copy of each video, plus still figures (TIFF):
+python make_videos.py --model best_models/<model>.zip --cameras follow_hips \
+    --features none --journal --stills
 
 # quick low-res preview (half size, short):
 python make_videos.py --model saved_models/trex_sac_10000000_steps.zip \
     --features hud --width 960 --height 540 --max-steps 200
 
 # compare two checkpoints (run twice; files are tagged by model name):
-python make_videos.py --model saved_models/trex_sac_10000000_steps.zip --cameras side
-python make_videos.py --model saved_models/trex_sac_final.zip           --cameras side
+python make_videos.py --model saved_models/trex_sac_10000000_steps.zip --cameras follow_hips
+python make_videos.py --model saved_models/trex_sac_final.zip           --cameras follow_hips
 
 Feature tokens: hud, grf, trail, trackway, froude, chronogram
   aliases: 'all' (everything except minimap), 'none', 'gait' (= froude + chronogram)
@@ -35,6 +39,7 @@ from test_trex_SAC import (
     resolve_features,
     ALL_FEATURES,
 )
+from config import XML_PATH, TEST_VIDEOS_DIR
 
 FEATURE_HELP = {
     "hud":        "numeric overlay + dwell ticker (top-left)",
@@ -55,9 +60,11 @@ def build_parser():
         epilog=__doc__,
     )
     p.add_argument("--model", help="path to a saved SAC .zip")
-    p.add_argument("--cameras", default="fixed_track,side,front",
-                   help="comma list (default: fixed_track,side,front). "
-                        "options: diagonal,target,side,front,top,fixed_track")
+    p.add_argument("--cameras", default="fixed_track,follow_hips,front",
+                   help="comma list, or 'none' for no videos (default: fixed_track,follow_hips,front). "
+                        "Model cameras: diagonal, diag_front, front, top, foot, fixed_track, "
+                        "fixed_track_middle, track, follow_close. Travelling cameras that stay beside "
+                        "the animal along the trackway, seen from its right: follow_hips, follow_head")
     p.add_argument("--features", default="all",
                    help="comma list of overlays, or all/none/gait (default: all = everything except "
                         "minimap; use 'all,minimap' to include it)")
@@ -78,6 +85,18 @@ def build_parser():
     p.add_argument("--height", type=int, default=1080)
     p.add_argument("--list-features", action="store_true",
                    help="print the available feature toggles and exit")
+    p.add_argument("--journal", action="store_true",
+                   help="also write <video>_journal.mp4: H.264, 720p (480p if needed), no bigger than "
+                        "--journal-mb, for journal Supporting Information")
+    p.add_argument("--journal-mb", type=float, default=9.5,
+                   help="size limit for --journal videos in MB (default 9.5; PLOS prefers <= 10)")
+    p.add_argument("--stills", action="store_true",
+                   help="also write still figures for the paper (PLOS TIFF + PNG preview) to "
+                        "<outdir>/figures_<model>: a filmstrip, a gait diagram, and a footfall map")
+    p.add_argument("--still-frames", type=int, default=6,
+                   help="number of filmstrip frames, evenly spaced along the path (default 6)")
+    p.add_argument("--still-camera", default="follow_hips",
+                   help="camera for the filmstrip (default follow_hips)")
     return p
 
 
@@ -106,9 +125,11 @@ def main():
         print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
 
+    cameras = () if args.cameras.strip().lower() == "none" else \
+        tuple(c.strip() for c in args.cameras.split(",") if c.strip())
     viz = RenderConfig(
         features=features,
-        cameras=tuple(c.strip() for c in args.cameras.split(",") if c.strip()),
+        cameras=cameras,
         max_steps=args.max_steps,
         fps=args.fps,
         frames_per_step=args.frames_per_step,
@@ -117,7 +138,20 @@ def main():
         height=args.height,
     )
 
-    generate_multi_camera_videos(args.model, viz=viz, output_dir=args.outdir)
+    outdir = args.outdir or TEST_VIDEOS_DIR
+    videos = generate_multi_camera_videos(args.model, viz=viz, output_dir=outdir)
+
+    if args.journal or args.stills:
+        from paper_figures import export_journal_video, make_stills
+    if args.journal:
+        for path in videos:
+            dst = os.path.splitext(path)[0] + "_journal.mp4"
+            print(f"Saved {dst} ({export_journal_video(path, dst, max_mb=args.journal_mb):.1f} MB)", flush=True)
+    if args.stills:
+        from stable_baselines3 import SAC
+        tag = os.path.splitext(os.path.basename(args.model))[0]
+        make_stills(SAC.load(args.model), XML_PATH, os.path.join(outdir, f"figures_{tag}"), tag,
+                    max_steps=args.max_steps, n_frames=args.still_frames, camera=args.still_camera)
 
 
 if __name__ == "__main__":

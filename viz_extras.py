@@ -28,6 +28,26 @@ FR_RUN = 0.5        # Froude number at the walk -> run transition (Alexander)
 
 
 # ── lazy per-env helpers ──────────────────────────────────────────────────────
+# Virtual cameras that travel beside the animal along the trackway: camera name -> geom it keeps level with.
+FOLLOW_CAMERAS = {"follow_hips": "HIPS", "follow_head": "skull"}
+
+
+def follow_camera(env, target_geom, distance=12.0, elevation=-8.0, height=2.2):
+    """Free camera beside the trackway, level with `target_geom`'s position along the path and
+    looking at the path from the animal's right, square to the direction of travel. The view
+    turns with the trackway, so the animal is seen from the same side and at the same size
+    round the bends; frames taken anywhere along the path are directly comparable."""
+    s = env.track.project(env.data.geom_xpos[env.model.geom(target_geom).id])[0]
+    x, y = env.track.point_at(s)
+    cam = mujoco.MjvCamera()
+    cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+    cam.lookat[:] = (x, y, height)
+    cam.distance = distance
+    cam.azimuth = np.degrees(env.track.heading_at(s)) + 90.0   # view direction = left of travel
+    cam.elevation = elevation
+    return cam
+
+
 def _foot_geoms(env):
     """Cache the left/right foot geom name sets on the env (matches toe naming)."""
     if not hasattr(env, "_lr_foot_geoms"):
