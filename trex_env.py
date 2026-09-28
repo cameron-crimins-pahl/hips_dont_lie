@@ -14,6 +14,11 @@ SUBSTEPS_PER_STEP = 10
 ACTION_RATE_WEIGHT = 5.0   # x sum of squared change in each joint command between steps
 EFFORT_WEIGHT = 5.0        # x sum of squared joint torque as a fraction of that joint's max
 
+# Where the head should look: the trackway midline beside the first footprint at least this far
+# (metres, along the path) beyond the skull. Re-chosen at every touchdown, so on a bend the head
+# turns toward the next stretch of path before the body gets there.
+GAZE_LEAD = 1.5
+
 
 def uses_position_control(model):
     return bool(np.any(model.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE))
@@ -23,39 +28,33 @@ class TrackPath:
     """Centreline of the target trackway, used to measure progress, direction and sideways drift
     along the path instead of along the world x axis.
 
-    The line passes through the midline point beside every print: the four fossil prints are
-    projected onto their own straight fit line, and each later print is moved sideways toward the
-    other foot by the half-gauge that makes the midline smoothest (footprint1 is a left foot;
-    sides alternate). A smooth curve (centripetal Catmull-Rom) runs through those points and
-    continues straight for `extend` metres past both ends. Arc length s is zero level with the
-    world origin, so on the straight start s is about x.
+    The line runs midway between the left and right prints (footprint1 is a left foot; sides
+    alternate), whatever the gauge and however it varies. It starts as a smooth curve (centripetal
+    Catmull-Rom) through the midpoints of consecutive prints, which cuts corners on tight bends.
+    It is then refined: each print is moved toward the other foot by the local half-gauge
+    (averaged over the print and its neighbours, which are opposite feet, so any shared sideways
+    error cancels) and the curve is refitted through those points. The line continues straight
+    for `extend` metres past both ends. Arc length s is zero level with the world origin, so on
+    the straight start s is about x.
     """
 
-    N_FOSSIL = 4
-
-    def __init__(self, prints_xy, extend=10.0, spacing=0.15):
+    def __init__(self, prints_xy, extend=10.0, spacing=0.15, iterations=12, window=5):
         P = np.asarray(prints_xy, dtype=float)[:, :2]
-        F = P[:self.N_FOSSIL]
-        d0 = (F[2] - F[0]) + (F[3] - F[1])  # left and right strides, so the gauge doesn't tilt it
-        d0 /= np.linalg.norm(d0)
-        base = F.mean(0)
-        fossil = base + np.outer((F - base) @ d0, d0)
+        side = np.where(np.arange(len(P)) % 2 == 0, 1.0, -1.0)  # +1 = left foot
+        self._fit(0.5 * (P[:-1] + P[1:]), extend, spacing)
+        for _ in range(iterations):
+            _, h, off = self.project(P)
+            half_gauge = np.convolve(np.pad(side * off, window // 2, mode="edge"), np.ones(window) / window, mode="valid")
+            self._fit(P - (side * half_gauge)[:, None] * np.stack([-np.sin(h), np.cos(h)], axis=1), extend, spacing)
+        self.half_gauge = half_gauge  # per print, metres
 
-        Q = P[self.N_FOSSIL:]
-        idx = np.arange(self.N_FOSSIL, len(P))
-        d = P[np.minimum(idx + 1, len(P) - 1)] - P[idx - 1]
-        d /= np.linalg.norm(d, axis=1, keepdims=True)
-        side = np.where(idx % 2 == 0, 1.0, -1.0)  # +1 = left foot
-        w = side[:, None] * np.stack([-d[:, 1], d[:, 0]], axis=1)  # toward that foot's side
-        d2 = lambda X: X[:-2] - 2 * X[1:-1] + X[2:]
-        half_gauge = float(np.sum(d2(Q) * d2(w)) / np.sum(d2(w) ** 2))
-        centres = np.vstack([fossil, Q - half_gauge * w])
+    def _fit(self, centres, extend, spacing):
+        d0 = centres[1] - centres[0]
         d1 = centres[-1] - centres[-2]
+        d0 /= np.linalg.norm(d0)
         d1 /= np.linalg.norm(d1)
         knots = np.vstack([centres[0] - extend * d0, centres, centres[-1] + extend * d1])
-
         self.points = self._catmull_rom(knots, spacing)
-        self.half_gauge = half_gauge
         self.seg = np.diff(self.points, axis=0)
         self.seg_len = np.linalg.norm(self.seg, axis=1)
         # direction at each vertex (average of the segments either side), so heading varies
@@ -100,6 +99,10 @@ class TrackPath:
         lateral = np.einsum("nk,nk->n", off[n, k], normal)
         return (s[0], h[0], lateral[0]) if single else (s, h, lateral)
 
+    def point_at(self, s):
+        """Centreline point (x, y) at arc length s."""
+        return np.array([np.interp(s, self.s, self.points[:, 0]), np.interp(s, self.s, self.points[:, 1])])
+
 
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
@@ -121,9 +124,12 @@ class TRexEnv:
 
         scratch = mujoco.MjData(self.model)
         mujoco.mj_forward(self.model, scratch)
-        self.track = TrackPath(scratch.geom_xpos[[self.model.geom(f"footprint{i}").id for i in range(1, 19)]])
+        prints = scratch.geom_xpos[[self.model.geom(f"footprint{i}").id for i in range(1, 19)]]
+        self.track = TrackPath(prints)
+        self.print_s = self.track.project(prints)[0]  # arc length of each footprint along the trackway
+        self.gaze_s, self.gaze_point, self._gaze_index = 0.0, self.track.point_at(0.0), -1
 
-        # Start centred on the trackway and facing along it. The fossil prints' midline doesn't pass
+        # Start centred on the trackway and facing along it. The trackway's midline doesn't pass
         # through the model's origin, and the sideways-offset penalties are measured from that midline.
         assert self.model.jnt_type[0] == mujoco.mjtJoint.mjJNT_FREE
         hip_id = self.model.geom("HIPS").id
@@ -266,6 +272,9 @@ class TRexEnv:
         ]
         if self.position_control:
             parts.append(self.prev_action)
+            # where the head should be looking, from the skull (see _update_gaze)
+            skull = self.data.geom_xpos[self.model.geom("skull").id]
+            parts.append(to_path @ (self.gaze_point - skull[:2]))
         self.observation = np.concatenate(parts)
 
         return np.nan_to_num(self.observation, 0.0)
@@ -335,6 +344,7 @@ class TRexEnv:
         self.last_hip_s = s[0]
         self.last_skull_off = lateral[1]
         self.last_torso1_off = lateral[2]
+        self._update_gaze(force=True)
 
         self._prev_index = self.index
 
@@ -370,6 +380,19 @@ class TRexEnv:
         if np.any(np.abs(self.data.qvel) > 1000.0):
             return True
         return False
+
+    def _update_gaze(self, force=False):
+        """Choose where the head should look: the trackway midline beside the first footprint at
+        least GAZE_LEAD beyond the skull. Chosen again at each touchdown (or if the skull gets
+        within 0.5 m of it), and fixed in between, so on a bend the head turns into the next
+        stretch of path just before the next step."""
+        skull_s = self.track.project(self.data.geom_xpos[self.model.geom("skull").id])[0]
+        if not force and self.index == self._gaze_index and skull_s < self.gaze_s - 0.5:
+            return
+        ahead = np.flatnonzero(self.print_s >= skull_s + GAZE_LEAD)
+        self.gaze_s = self.print_s[ahead[0]] if len(ahead) else skull_s + GAZE_LEAD
+        self.gaze_point = self.track.point_at(self.gaze_s)
+        self._gaze_index = self.index
 
     def path_speed(self):
         """Horizontal speed of the root along the trackway's direction at the hips (m/s)."""
@@ -709,7 +732,9 @@ class TRexEnv:
         s, heading, off = self.track.project(np.array([hip_pos, skull_pos, torso_pos, torso3_pos, torso2_pos]))
         hip_s, skull_s, torso1_s = s[:3]
         skull_off, torso1_off, torso3_off = off[1:4]
-        hip_dir, skull_dir, torso2_dir = (np.array([np.cos(h), np.sin(h), 0.0]) for h in heading[[0, 1, 4]])
+        hip_dir, torso2_dir = (np.array([np.cos(h), np.sin(h), 0.0]) for h in heading[[0, 4]])
+        gaze = self.gaze_point - skull_pos[:2]
+        gaze_dir = np.array([*gaze / (np.linalg.norm(gaze) + 1e-6), 0.0])  # toward where the head should look
         v = float(self.data.qvel[:3] @ hip_dir)  # speed along the path
 
         # fore_offset = abs(torso3_pos[1] - hip_pos[1])
@@ -717,7 +742,7 @@ class TRexEnv:
 
         xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
         head_forward_vec = xmat[:, 0]
-        head_align = np.dot(head_forward_vec, skull_dir)
+        head_align = np.dot(head_forward_vec, gaze_dir)
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 85 * max(head_align, 0.0) - 5 * head_tilt_up
 
@@ -762,6 +787,7 @@ class TRexEnv:
             self.metatarsal_peak["Right"] = min(self.metatarsal_peak["Right"], metatarsalR_angle)
 
         contact_reward = self._compute_contact_reward_with_more_toes() * 8
+        self._update_gaze()  # after a touchdown, look further along the path from the next step on
         balance_reward = self._compute_dynamic_locomotion_reward() * 4
         balance_reward += (self._compute_stride_regularization(action) * smoothness_weight)
 

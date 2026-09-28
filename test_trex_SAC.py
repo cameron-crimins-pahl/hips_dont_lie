@@ -223,8 +223,9 @@ def build_mirror_maps(model):
 
     act_perm = np.array([0] + [1 + partner[i] for i in range(n)])  # actuator 0 = root
     act_sign = np.array([1.0] + list(sign), dtype=np.float32)
-    if uses_position_control(model):                                # previous action
-        perm += list(b + act_perm); sgn += list(act_sign)
+    if uses_position_control(model):                                # previous action, gaze target
+        perm += list(b + act_perm); sgn += list(act_sign);   b += len(act_perm)
+        perm += [b, b + 1];              sgn += [1, -1];      b += 2    # skull_to_gaze: -y
     obs_perm = np.array(perm)
     obs_sign = np.array(sgn, dtype=np.float32)
     return obs_perm, obs_sign, act_perm, act_sign
@@ -281,6 +282,9 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
     _, skull_path_heading, _ = env.track.project(skull_pos)
     yaw_rad = np.arctan2(skull_forward[1], skull_forward[0]) - skull_path_heading
     yaw_deg = np.degrees(np.arctan2(np.sin(yaw_rad), np.cos(yaw_rad)))
+    gaze = env.gaze_point - skull_pos[:2]               # where the reward wants the head to look
+    look_rad = np.arctan2(gaze[1], gaze[0]) - skull_path_heading
+    look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
 
     com_pos = env.data.subtree_com[0]
     _, path_heading, hip_off = env.track.project(hip_pos)
@@ -305,7 +309,7 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("CAMERA", camera or CAMERA, 1)
-    draw_row("HEAD DIR", f"{yaw_deg:+.1f}deg", 2)
+    draw_row("HEAD DIR", f"{yaw_deg:+.1f}deg (look {look_deg:+.1f}deg)", 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
     draw_row("HIP Y-OFF", f"{-abs(hip_off):.2f}m", 5)
