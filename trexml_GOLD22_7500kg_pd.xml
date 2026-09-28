@@ -102,7 +102,7 @@
     <camera name="front" pos="25 0 0.5"        quat="0.5 0.5 0.5 0.5"/>
     <camera name="diag_front" pos="9.5 1 2.5"  quat="0.5 0.5 0.5 0.5"/>
 
-    <camera name="foot" pos="4.8959 -1.25 0.85" xyaxes="1 0 0 0 0.5736 0.8192"/>
+    <camera name="foot" pos="5.2 -1.25 0.85" xyaxes="1 0 0 0 0.5736 0.8192"/>
     
     <camera name="top" mode="targetbody" target="HIPS" pos="0 0 10" quat="1 0 0 0"/>
     <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/>
