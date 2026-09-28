@@ -25,9 +25,10 @@ class TrackPath:
 
     The line runs midway between the left and right prints (footprint1 is a left foot; sides
     alternate). It is a smooth curve (centripetal Catmull-Rom) through the midpoint of each pair of
-    consecutive prints, which suits any gauge, narrow or wide, constant or varying. With a narrow
-    gauge on a tight bend those midpoints cut the corner far enough to put prints on the wrong side
-    of the line; only then is it refined: each print is moved toward the other foot by the local
+    consecutive prints, which suits any gauge, narrow or wide, constant or varying (in a near
+    in-line trackway, prints scatter a centimetre or two either side of it). With a narrow gauge on
+    a tight bend those midpoints cut the corner far enough to put prints clearly (over 5 cm) on the
+    wrong side of the line; only then is it refined: each print is moved toward the other foot by the local
     half-gauge (averaged over the print and its neighbours, which are opposite feet, so the shared
     corner-cutting error cancels) and the curve is refitted through those points. The line
     continues straight for `extend` metres past both ends. Arc length s is zero level with the
@@ -39,7 +40,7 @@ class TrackPath:
         side = np.where(np.arange(len(P)) % 2 == 0, 1.0, -1.0)  # +1 = left foot
         self._fit(0.5 * (P[:-1] + P[1:]), extend, spacing)
         _, h, off = self.project(P)
-        if np.any(side * off <= 0):  # narrow gauge on a tight bend: refine
+        if np.any(side * off < -0.05):  # a print clearly on the wrong side: narrow gauge on a tight bend
             for _ in range(iterations):
                 half_gauge = np.convolve(np.pad(side * off, window // 2, mode="edge"), np.ones(window) / window, mode="valid")
                 self._fit(P - (side * half_gauge)[:, None] * np.stack([-np.sin(h), np.cos(h)], axis=1), extend, spacing)

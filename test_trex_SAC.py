@@ -91,7 +91,8 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 
 
 def get_run_tag():
-    """Build a tag like '95529-7358fa7' from SLURM job id + short git commit."""
+    """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
+    for the straight-trackway model so its checkpoints and logs can't be confused with curved runs."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -100,7 +101,8 @@ def get_run_tag():
         ).decode().strip()
     except Exception:
         commit = "nogit"
-    return f"{job_id}-{commit}"
+    trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
+    return f"{job_id}-{commit}{trackway}"
 
 
 def resolve_features(tokens):
@@ -756,8 +758,8 @@ def train_trex(resume_path=None):
 
 if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
-    # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-185288-fe2ec82-12M")
+    train_trex(resume_path=None)
+    # train_trex(resume_path="best_models/sac-185288-fe2ec82-12M")
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \
