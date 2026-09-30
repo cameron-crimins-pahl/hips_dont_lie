@@ -18,4 +18,5 @@ best_models/
 # Logs / results
 logs/
 results/
+scratch/
 .DS_Store
