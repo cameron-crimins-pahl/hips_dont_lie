@@ -13,6 +13,12 @@ python make_videos.py --model saved_models/trex_sac_final.zip \
 python make_videos.py --model saved_models/best_model.zip \
     --features grf,trail,gait --cameras follow_hips
 
+# clean versions of the usual videos: no overlays, markers or text at all (files end in _clean):
+python make_videos.py --model best_models/<model>.zip --clean
+
+# only the fixed overhead view of the whole trackway (like the minimap, but the real scene):
+python make_videos.py --model best_models/<model>.zip --cameras top_down --clean
+
 # for the paper: a journal-sized H.264 copy of each video, plus still figures (TIFF):
 python make_videos.py --model best_models/<model>.zip --cameras follow_hips \
     --features none --journal --stills
@@ -60,11 +66,12 @@ def build_parser():
         epilog=__doc__,
     )
     p.add_argument("--model", help="path to a saved SAC .zip")
-    p.add_argument("--cameras", default="fixed_track,follow_hips,front",
-                   help="comma list, or 'none' for no videos (default: fixed_track,follow_hips,front). "
+    p.add_argument("--cameras", default="fixed_track,follow_hips,front,top_down",
+                   help="comma list, or 'none' for no videos (default: fixed_track,follow_hips,front,top_down). "
                         "Model cameras: diagonal, diag_front, front, top, foot, fixed_track, "
                         "fixed_track_middle, track, follow_close. Travelling cameras that stay beside "
-                        "the animal along the trackway, seen from its right: follow_hips, follow_head")
+                        "the animal along the trackway, seen from its right: follow_hips, follow_head. Fixed "
+                        "map-style view straight down on the whole trackway: top_down")
     p.add_argument("--features", default="all",
                    help="comma list of overlays, or all/none/gait (default: all = everything except "
                         "minimap; use 'all,minimap' to include it)")
@@ -85,6 +92,10 @@ def build_parser():
     p.add_argument("--height", type=int, default=1080)
     p.add_argument("--list-features", action="store_true",
                    help="print the available feature toggles and exit")
+    p.add_argument("--clean", action="store_true",
+                   help="no overlays or markers at all: no HUD or text, minimap, gait strip, compass, centre of "
+                        "mass, contact or joint markers, or toe collision spheres; just the animal, the ground and "
+                        "the footprints. Files end in _clean, so they don't overwrite the annotated versions")
     p.add_argument("--journal", action="store_true",
                    help="also write <video>_journal.mp4: H.264, 720p (480p if needed), no bigger than "
                         "--journal-mb, for journal Supporting Information")
@@ -136,6 +147,7 @@ def main():
         speed=args.speed,
         width=args.width,
         height=args.height,
+        clean=args.clean,
     )
 
     outdir = args.outdir or TEST_VIDEOS_DIR
@@ -151,7 +163,7 @@ def main():
         from stable_baselines3 import SAC
         tag = os.path.splitext(os.path.basename(args.model))[0]
         make_stills(SAC.load(args.model), XML_PATH, os.path.join(outdir, f"figures_{tag}"), tag,
-                    max_steps=args.max_steps, n_frames=args.still_frames, camera=args.still_camera)
+                    max_steps=args.max_steps, n_frames=args.still_frames, camera=args.still_camera, clean=args.clean)
 
 
 if __name__ == "__main__":

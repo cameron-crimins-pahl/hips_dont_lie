@@ -28,6 +28,16 @@ FR_RUN = 0.5        # Froude number at the walk -> run transition (Alexander)
 
 
 # ── lazy per-env helpers ──────────────────────────────────────────────────────
+def track_point(track, s):
+    """Trackway midline point (x, y) at arc length s."""
+    return np.array([np.interp(s, track.s, track.points[:, 0]), np.interp(s, track.s, track.points[:, 1])])
+
+
+def track_heading(track, s):
+    """Direction of travel along the trackway midline (radians, CCW from +x) at arc length s."""
+    return float(np.interp(s, track.s, track.vertex_heading))
+
+
 # Virtual cameras that travel beside the animal along the trackway: camera name -> geom it keeps level with.
 FOLLOW_CAMERAS = {"follow_hips": "HIPS", "follow_head": "skull"}
 
@@ -38,14 +48,60 @@ def follow_camera(env, target_geom, distance=12.0, elevation=-8.0, height=2.2):
     turns with the trackway, so the animal is seen from the same side and at the same size
     round the bends; frames taken anywhere along the path are directly comparable."""
     s = env.track.project(env.data.geom_xpos[env.model.geom(target_geom).id])[0]
-    x, y = env.track.point_at(s)
+    x, y = track_point(env.track, s)
     cam = mujoco.MjvCamera()
     cam.type = mujoco.mjtCamera.mjCAMERA_FREE
     cam.lookat[:] = (x, y, height)
     cam.distance = distance
-    cam.azimuth = np.degrees(env.track.heading_at(s)) + 90.0   # view direction = left of travel
+    cam.azimuth = np.degrees(track_heading(env.track, s)) + 90.0   # view direction = left of travel
     cam.elevation = elevation
     return cam
+
+
+# Fixed map-style camera straight above the whole trackway.
+OVERHEAD_CAMERAS = ("top_down",)
+
+
+def top_down_camera(env, aspect, margin=1.5, behind=8.5, ahead=6.0):
+    """Fixed orthographic camera looking straight down on the whole trackway, laid out like the
+    minimap (+x right, +y up, true scale). The frame holds every print, the animal at its start
+    (tail tip up to `behind` m before the first print) and its head reach `ahead` m past the last.
+    It depends only on the trackway, so it never moves and every frame shares one scale.
+    Returns (camera, height of the view in metres)."""
+    views = env.__dict__.setdefault("_top_down_views", {})
+    key = round(aspect, 4)
+    if key not in views:
+        m, d = env.model, env.data
+        prints = [i for i in range(m.ngeom) if m.geom(i).name.startswith("footprint")]
+        P, r = d.geom_xpos[prints, :2], m.geom_rbound[prints][:, None]
+        s = [env.track.project(np.r_[p, 0.0])[0] for p in P]
+        path = np.array([track_point(env.track, t) for t in np.linspace(min(s) - behind, max(s) + ahead, 200)])
+        lo = np.minimum((P - r).min(0), path.min(0)) - margin
+        hi = np.maximum((P + r).max(0), path.max(0)) + margin
+        views[key] = ((lo + hi) / 2, max(hi[1] - lo[1], (hi[0] - lo[0]) / aspect))
+    centre, span = views[key]
+    cam = mujoco.MjvCamera()
+    cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+    cam.lookat[:] = (centre[0], centre[1], 0.0)
+    cam.distance, cam.azimuth, cam.elevation = 40.0, 90.0, -90.0   # azimuth 90 at -90 elevation: +x right, +y up
+    return cam, span
+
+
+def update_scene_for(renderer, env, camera, follow_distance=12.0):
+    """renderer.update_scene for a model camera name or one of the virtual cameras above."""
+    if camera in FOLLOW_CAMERAS:
+        renderer.update_scene(env.data, camera=follow_camera(env, FOLLOW_CAMERAS[camera], distance=follow_distance))
+    elif camera in OVERHEAD_CAMERAS:
+        cam, span = top_down_camera(env, renderer.width / renderer.height)
+        g = env.model.vis.global_
+        saved = (g.orthographic, g.fovy)
+        g.orthographic, g.fovy = 1, span      # model-wide settings, read when the scene is built: restore after
+        try:
+            renderer.update_scene(env.data, camera=cam)
+        finally:
+            g.orthographic, g.fovy = saved
+    else:
+        renderer.update_scene(env.data, camera=camera)
 
 
 def _foot_geoms(env):
@@ -289,6 +345,19 @@ def set_vis_flags(renderer, grf=True, com=True, contacts=True, actuator=True):
     f[mujoco.mjtVisFlag.mjVIS_CONTACTPOINT] = contacts
     f[mujoco.mjtVisFlag.mjVIS_CONTACTFORCE] = grf     # <-- the toggleable one
     f[mujoco.mjtVisFlag.mjVIS_ACTUATOR] = actuator
+
+
+def clean_scene(renderer, model):
+    """Uncluttered look: no MuJoCo markers (centre of mass, contact points and forces, actuators, joints), and
+    the toe collision spheres and floor grid marks made invisible. Drawing only; the physics is unchanged."""
+    f = renderer._scene_option.flags
+    for flag in (mujoco.mjtVisFlag.mjVIS_COM, mujoco.mjtVisFlag.mjVIS_CONTACTPOINT, mujoco.mjtVisFlag.mjVIS_CONTACTFORCE,
+                 mujoco.mjtVisFlag.mjVIS_ACTUATOR, mujoco.mjtVisFlag.mjVIS_JOINT, mujoco.mjtVisFlag.mjVIS_INERTIA,
+                 mujoco.mjtVisFlag.mjVIS_PERTFORCE, mujoco.mjtVisFlag.mjVIS_CONSTRAINT):
+        f[flag] = False
+    names = [model.geom(i).name for i in range(model.ngeom)]
+    hide = [i for i, n in enumerate(names) if n.endswith(("_w", "_k", "_z", "_x")) or n == "grid_marks"]
+    model.geom_rgba[hide, 3] = 0.0
 
 
 # ── trackway registration coloring (call BEFORE update_scene) ─────────────────

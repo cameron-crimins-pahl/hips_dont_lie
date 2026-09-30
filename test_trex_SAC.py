@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
-    decorate_scene, draw_readouts, clear_trails, FOLLOW_CAMERAS, follow_camera,
+    decorate_scene, draw_readouts, clear_trails, update_scene_for, clean_scene,
 )
 from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control
 from config import (
@@ -60,6 +60,7 @@ class RenderConfig:
     frames_per_step: int = 1  # must divide SUBSTEPS_PER_STEP (1, 2, 5, 10)
     speed: float = None       # if set, frames are scheduled by sim time so playback = speed x real time
                               # at any fps (overrides frames_per_step). speed=1 -> real time.
+    clean: bool = False       # no overlays or MuJoCo markers at all (see viz_extras.clean_scene)
 
 def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models")):
     """Extract the step count from resume_path's filename and look for a
@@ -132,12 +133,14 @@ def resolve_features(tokens):
 def render_frame(renderer, env, camera, viz):
     """Single render path shared by the wrapper and the multi-camera exporter.
     Every feature is gated by viz.features so the CLI can toggle each one."""
-    feats = viz.features
-    set_vis_flags(renderer, grf=("grf" in feats))
+    feats = frozenset() if viz.clean else viz.features
+    if viz.clean:
+        clean_scene(renderer, env.model)
+    else:
+        set_vis_flags(renderer, grf=("grf" in feats))
     if "trackway" in feats:
         update_trackway_colors(env)            # sets geom_rgba -> before update_scene
-    scene_camera = follow_camera(env, FOLLOW_CAMERAS[camera]) if camera in FOLLOW_CAMERAS else camera
-    renderer.update_scene(env.data, camera=scene_camera)
+    update_scene_for(renderer, env, camera)
     if "trail" in feats:
         decorate_scene(renderer, env)          # adds ribbon/dot -> after update_scene
     frame = renderer.render()
@@ -424,25 +427,38 @@ class CheckpointKeepN(CheckpointCallback):
 
 class BestModelSaver(EvalCallback):
     """EvalCallback that saves a matched (.zip, _replay_buffer.pkl) pair into
-    best_model_save_path whenever eval reward improves, named like:
+    best_model_save_path whenever the policy lasts longer in evaluation: the
+    mean episode length, i.e. policy steps before a fall, a stall or the step
+    limit. Ties (e.g. several policies all reaching the step limit) go to the
+    higher mean reward. select_by="reward" ranks by reward first instead (the
+    old rule). SB3's own best_model.zip in the same folder still tracks the
+    best reward. Files are named like:
         sac-<job_id>-<git_commit>-<step>M.zip
         sac-<job_id>-<git_commit>-<step>M_replay_buffer.pkl
     Prunes older best-pairs, keeping only the `keep_best` most recent.
     """
-    def __init__(self, *args, run_tag=None, keep_best=3, **kwargs):
+    def __init__(self, *args, run_tag=None, keep_best=3, select_by="length", **kwargs):
         super().__init__(*args, **kwargs)
+        assert select_by in ("length", "reward"), select_by
+        assert self.log_path is not None, "BestModelSaver needs log_path (episode lengths come from the eval log)"
         self.run_tag = run_tag or get_run_tag()
         self.keep_best = keep_best
-        self._last_saved_best = -np.inf
+        self.select_by = select_by
+        self._best_score = (-np.inf, -np.inf)
 
     def _on_step(self) -> bool:
-        result = super()._on_step()  # runs the actual eval, updates self.best_mean_reward
-        if self.best_mean_reward > self._last_saved_best:
-            self._last_saved_best = self.best_mean_reward
-            self._save_pair()
+        evaluating = self.eval_freq > 0 and self.n_calls % self.eval_freq == 0
+        result = super()._on_step()  # runs the actual eval and logs its episode lengths
+        if evaluating:
+            length = float(np.mean(self.evaluations_length[-1]))
+            reward = self.last_mean_reward
+            score = (length, reward) if self.select_by == "length" else (reward, length)
+            if score > self._best_score:
+                self._best_score = score
+                self._save_pair(length, reward)
         return result
 
-    def _save_pair(self):
+    def _save_pair(self, length, reward):
         step_m = self.num_timesteps / 1_000_000
         tag = f"sac-{self.run_tag}-{step_m:.0f}M"
         zip_path = os.path.join(self.best_model_save_path, f"{tag}.zip")
@@ -451,7 +467,8 @@ class BestModelSaver(EvalCallback):
         self.model.save(zip_path)
         self.model.save_replay_buffer(buf_path)
         if self.verbose:
-            print(f"[best] new best reward {self.best_mean_reward:.2f} -> saved {tag}", flush=True)
+            print(f"[best] new best by {self.select_by}: {length:.0f} steps/episode, "
+                  f"reward {reward:.2f} -> saved {tag}", flush=True)
 
         self._prune_old_best()
 
@@ -636,11 +653,12 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
                              f"(slowest allowed at --fps {viz.fps} is {viz.fps / physics_hz:.2f}x)")
     model = SAC.load(model_path)
     tag = os.path.splitext(os.path.basename(model_path))[0]
-    print(f"[{tag}] features={sorted(viz.features)} cameras={list(viz.cameras)}", flush=True)
+    look = "clean (no overlays or markers)" if viz.clean else f"features={sorted(viz.features)}"
+    print(f"[{tag}] {look} cameras={list(viz.cameras)}", flush=True)
 
     saved = []
     for camera_name in viz.cameras:
-        video_path = os.path.join(output_dir, f"{tag}_{camera_name}.mp4")
+        video_path = os.path.join(output_dir, f"{tag}_{camera_name}{'_clean' if viz.clean else ''}.mp4")
         if record_policy_video(model, video_path, camera_name, viz):
             print(f"Saved {video_path}", flush=True)
             saved.append(video_path)
@@ -673,6 +691,16 @@ def train_trex(resume_path=None):
     # SubprocVecEnv steps envs in separate OS processes (true parallelism
     # across cores) instead of DummyVecEnv's one-process-serial loop.
     env = make_vec_env(make_env, n_envs=8, vec_env_cls=SubprocVecEnv)
+
+    # Separate env for evaluation: always starts from the real start pose (no RSI
+    # restarts), so episode lengths are comparable between checkpoints, and
+    # evaluating doesn't reset the training envs mid-episode.
+    def make_eval_env():
+        w = TRexGymWrapper(XML_PATH, curriculum_level=1)
+        w.env.eval_mode = True
+        return w
+
+    eval_env = make_vec_env(make_eval_env, n_envs=1)
 
     if resume_path:
         # print(SAVED_MODELS_DIR)
@@ -727,7 +755,7 @@ def train_trex(resume_path=None):
 
         ClampSdeLogStd(),
         
-        BestModelSaver(env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR, eval_freq=25000, deterministic=True, render=False, verbose=1),
+        BestModelSaver(eval_env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR, eval_freq=25000, deterministic=True, render=False, verbose=1),
 
         CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/", name_prefix="trex_sac", save_replay_buffer=True),
 
