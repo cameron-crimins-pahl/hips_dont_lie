@@ -41,6 +41,7 @@ import sys
 
 from test_trex_SAC import (
     generate_multi_camera_videos,
+    use_gaze_settings_of,
     RenderConfig,
     resolve_features,
     ALL_FEATURES,
@@ -113,6 +114,8 @@ def build_parser():
 
 def main():
     args = build_parser().parse_args()
+    if args.model:
+        use_gaze_settings_of(args.model)  # same head-orientation setup the model was trained with
 
     if args.list_features:
         print("Available features:")

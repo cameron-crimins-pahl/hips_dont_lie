@@ -19,7 +19,7 @@ from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
     decorate_scene, draw_readouts, clear_trails, update_scene_for, clean_scene,
 )
-from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control
+from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings
 from config import (
     XML_PATH,
     SAVED_MODELS_DIR,
@@ -98,7 +98,8 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 
 def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
-    for the straight-trackway model so its checkpoints and logs can't be confused with curved runs."""
+    for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
+    and e.g. '-gaze5h2' for head-orientation runs (5 steps ahead, each fixation held 2 steps)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -108,7 +109,18 @@ def get_run_tag():
     except Exception:
         commit = "nogit"
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
-    return f"{job_id}-{commit}{trackway}"
+    gaze_on, steps, hold = gaze_settings()
+    gaze = f"-gaze{steps}h{hold}" if gaze_on else ""
+    return f"{job_id}-{commit}{trackway}{gaze}"
+
+
+def use_gaze_settings_of(model_path):
+    """Set the head-orientation environment variables a checkpoint was trained with, read from its
+    '-gaze<steps>h<hold>' tag, so videos and figures rebuild the same environment. Call this before
+    any env is created. Checkpoints without the tag leave the environment as it is."""
+    m = re.search(r"-gaze(\d+)h(\d+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    if m:
+        os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2))
 
 
 def resolve_features(tokens):
@@ -197,7 +209,7 @@ LEG_PAIRS = [
 ]
 
 
-def build_mirror_maps(model):
+def build_mirror_maps(model, gaze=False):
     """
     Returns (obs_perm, obs_sign, act_perm, act_sign) for sagittal mirroring.
     Sign-flip rule: a hinge flips iff its axis lies in the mirror (x-z) plane
@@ -235,7 +247,9 @@ def build_mirror_maps(model):
     act_perm = np.array([0] + [1 + partner[i] for i in range(n)])  # actuator 0 = root
     act_sign = np.array([1.0] + list(sign), dtype=np.float32)
     if uses_position_control(model):                                # previous action
-        perm += list(b + act_perm); sgn += list(act_sign)
+        perm += list(b + act_perm); sgn += list(act_sign);   b += len(act_perm)
+    if gaze:                                                        # skull -> gaze target: -y
+        perm += [b, b + 1];              sgn += [1, -1];      b += 2
     obs_perm = np.array(perm)
     obs_sign = np.array(sgn, dtype=np.float32)
     return obs_perm, obs_sign, act_perm, act_sign
@@ -316,7 +330,15 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
 
     draw_row("EPISODE STEP", env.current_step, 0)
     draw_row("CAMERA", camera or CAMERA, 1)
-    draw_row("HEAD DIR", f"{yaw_deg:+.1f}deg", 2)
+    head_dir = f"{yaw_deg:+.1f}deg"
+    if getattr(env, "gaze", False) and env.gaze_point is not None:
+        # where the reward wants the head to point, on the same scale, and which print that is
+        gaze = env.gaze_point - skull_pos[:2]
+        look_rad = np.arctan2(gaze[1], gaze[0]) - skull_path_heading
+        look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
+        target = f"print {env.gaze_print + 1}" if env.gaze_print >= 0 else "path"
+        head_dir += f" (look {look_deg:+.1f}deg at {target})"
+    draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
     draw_row("HIP Y-OFF", f"{-abs(hip_off):.2f}m", 5)
@@ -677,7 +699,30 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
 # ──────────────────────────────────────────────────────────────────────────────
 def lr_schedule(progress_remaining):
     return 3e-4 + (1e-3 - 3e-4) * progress_remaining
- 
+
+
+def warm_start(model, path):
+    """Copy a trained policy (actor, both critics and their targets, entropy coefficient) into
+    `model`, whose observation may have extra inputs at the end (e.g. the gaze target). Weights
+    from the new inputs start at zero, so the copied policy acts exactly as before until training
+    teaches it to use them. The critics take [observation, action], so their zero columns go
+    between the old observation and the action. The replay buffer is not copied: its
+    observations are the old size."""
+    src = SAC.load(path, device=model.device)
+    n_old, n_new = src.observation_space.shape[0], model.observation_space.shape[0]
+    old, new = src.policy.state_dict(), model.policy.state_dict()
+    for k, w in new.items():
+        v = old[k]
+        if v.shape != w.shape:
+            assert v.dim() == 2 and v.shape[0] == w.shape[0] and w.shape[1] - v.shape[1] == n_new - n_old > 0, \
+                f"warm start: can't map {k} {tuple(v.shape)} -> {tuple(w.shape)}"
+            v = th.cat([v[:, :n_old], v.new_zeros(v.shape[0], n_new - n_old), v[:, n_old:]], dim=1)
+        new[k] = v.clone()
+    model.policy.load_state_dict(new)
+    with th.no_grad():
+        model.log_ent_coef.copy_(src.log_ent_coef)
+    print(f"Warm start from {path}: {n_old} -> {n_new} observations; new inputs start at zero weight", flush=True)
+
 
 def train_trex(resume_path=None):
     # One tag per job/resume, used as TensorBoard's log name. Previously
@@ -689,6 +734,11 @@ def train_trex(resume_path=None):
     # graph would appear to rewind. A unique tag per job keeps each run's
     # series unambiguous.
     run_tag = get_run_tag()
+
+    # TREX_WARMSTART: a new run that starts from a trained policy's weights, e.g. to add the gaze
+    # inputs to a policy that already walks (see warm_start). TREX_RESUME continues a run exactly.
+    warm_path = os.environ.get("TREX_WARMSTART") or None
+    assert not (warm_path and resume_path), "set TREX_RESUME or TREX_WARMSTART, not both"
 
     def make_env():
         return TRexGymWrapper(XML_PATH, curriculum_level=1)
@@ -725,19 +775,22 @@ def train_trex(resume_path=None):
     else:
         # ---- build & verify the mirror maps from the raw model ----
         raw_env = TRexEnv(XML_PATH)
-        maps = build_mirror_maps(raw_env.model)
+        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze)
         obs_perm, obs_sign, _, _ = maps
         sample = raw_env.reset()
         assert np.allclose(sample[obs_perm][obs_perm] * obs_sign * obs_sign, sample), \
             "Mirror map is not involutive -- check LEG_PAIRS / obs layout before training!"
         print("Mirror maps verified (double-mirror == identity).", flush=True)
 
-        print("Starting fresh SAC model with mirror augmentation", flush=True)
+        print("Starting " + ("warm-started" if warm_path else "fresh") + " SAC model", flush=True)
         model = SAC(
             "MlpPolicy",
             env,
-            learning_rate=lr_schedule,
-            learning_starts=2000,
+            # a warm start carries on at the rate its source run ended on, and fills the empty
+            # buffer with the copied policy's own (gSDE) actions before updating, not random ones
+            learning_rate=3e-4 if warm_path else lr_schedule,
+            learning_starts=20_000 if warm_path else 2000,
+            use_sde_at_warmup=bool(warm_path),
             buffer_size=4_000_000,
             batch_size=256,
             tau=0.005,
@@ -752,6 +805,8 @@ def train_trex(resume_path=None):
             # replay_buffer_class=MirrorReplayBuffer,
             # replay_buffer_kwargs=dict(mirror_maps=maps),
         )
+        if warm_path:
+            warm_start(model, warm_path)
 
     callbacks = [
         VideoRecordingCallback(video_folder=TRAINING_VIDEOS_DIR, record_freq=50000, verbose=1),
@@ -793,6 +848,9 @@ if __name__ == "__main__":
     # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py),
     # unless TREX_RESUME names a checkpoint to continue from (its replay buffer is loaded too):
     #   sbatch --export=ALL,TREX_RESUME=best_models/sac-192811-cb1f7b6-51M train.sh
+    # Head orientation on a policy that already walks: a new run warm-started from its weights,
+    #   sbatch --export=ALL,TREX_GAZE=1,TREX_WARMSTART=best_models/sac-193040-c15dd99-57M train.sh
+    # (TREX_GAZE_STEPS / TREX_GAZE_HOLD change how far ahead it looks and how long; see trex_env.py)
     train_trex(resume_path=os.environ.get("TREX_RESUME") or None)
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):

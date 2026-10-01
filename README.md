@@ -85,10 +85,18 @@ uv sync          # installs the tested versions of MuJoCo, PyTorch and Stable-Ba
 uv run python test_trex_SAC.py
 ```
 
-This starts a fresh run (`train_trex(resume_path=None)` at the bottom of the file). To resume, pass a checkpoint path, e.g. `train_trex(resume_path="best_models/sac-<job>-<commit>-50M")`; a matching replay buffer is loaded automatically if one exists.
+This starts a fresh run. Environment variables (set at submit time on the cluster, e.g. `sbatch --export=ALL,TREX_RESUME=... train.sh`) change it:
+
+| Variable | Effect |
+|---|---|
+| `TREX_XML` | Body and trackway, e.g. `trexml_GOLD22_7500kg_pd_straight.xml`; runs are tagged `-straight` |
+| `TREX_RESUME` | Continue from a checkpoint, e.g. `best_models/sac-<job>-<commit>-50M`; the replay buffer saved beside it is loaded too |
+| `TREX_GAZE=1` | Head orientation: the head is rewarded for pointing at a footprint ahead, and the policy is told where it is. Runs are tagged e.g. `-gaze5h2` |
+| `TREX_GAZE_STEPS`, `TREX_GAZE_HOLD` | How many footsteps ahead it looks (default 5) and for how many footfalls each fixation is held (default 2) |
+| `TREX_WARMSTART` | Start a new run from a trained policy's weights, e.g. to add the gaze inputs to a policy that already walks |
 
 During training:
-- The best models are saved to `best_models/` as `sac-<job id>-<git commit>-<N>M.zip`.
+- The best models (longest evaluation episodes) are saved to `best_models/` as `sac-<job id>-<git commit>-<N>M.zip`.
 - Periodic checkpoints go to `saved_models/`.
 - TensorBoard logs are written to `scratch/tensorboard_logs/`.
 - A real-time, 60 fps video of a single episode is recorded every 50,000 steps.

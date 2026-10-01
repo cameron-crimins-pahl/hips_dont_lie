@@ -14,6 +14,21 @@ SUBSTEPS_PER_STEP = 10
 ACTION_RATE_WEIGHT = 5.0   # x sum of squared change in each joint command between steps
 EFFORT_WEIGHT = 5.0        # x sum of squared joint torque as a fraction of that joint's max
 
+# Head orientation ("gaze"): see gaze_settings() and TRexEnv._update_gaze().
+GAZE_MIN_LEAD = 1.0   # m along the path: a fixation this close to the skull moves on early
+GAZE_PAST_END = 6.0   # m ahead of the skull to look once no print is left ahead of the head
+
+
+def gaze_settings():
+    """Head-orientation settings, read from the environment so a job turns them on at submit time:
+    TREX_GAZE=1 rewards the head for pointing at a footprint ahead instead of along the path, and
+    tells the policy where that print is (2 extra observations). TREX_GAZE_STEPS is how many
+    footsteps ahead it looks (1 = the print the next foot lands on; default 5) and TREX_GAZE_HOLD
+    how many footfalls each fixation is held before moving on (default 2).
+    Returns (on, steps, hold)."""
+    on = os.environ.get("TREX_GAZE", "0") == "1"
+    return on, int(os.environ.get("TREX_GAZE_STEPS", 5)), int(os.environ.get("TREX_GAZE_HOLD", 2))
+
 
 def uses_position_control(model):
     return bool(np.any(model.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE))
@@ -100,6 +115,10 @@ class TrackPath:
         lateral = np.einsum("nk,nk->n", off[n, k], normal)
         return (s[0], h[0], lateral[0]) if single else (s, h, lateral)
 
+    def point_at(self, s):
+        """Centreline point (x, y) at arc length s."""
+        return np.array([np.interp(s, self.s, self.points[:, 0]), np.interp(s, self.s, self.points[:, 1])])
+
 
 class TRexEnv:
     def __init__(self, xml_path, render_mode=None):
@@ -121,7 +140,13 @@ class TRexEnv:
 
         scratch = mujoco.MjData(self.model)
         mujoco.mj_forward(self.model, scratch)
-        self.track = TrackPath(scratch.geom_xpos[[self.model.geom(f"footprint{i}").id for i in range(1, 19)]])
+        prints = scratch.geom_xpos[[self.model.geom(f"footprint{i}").id for i in range(1, 19)]]
+        self.track = TrackPath(prints)
+
+        self.gaze, self.gaze_steps, self.gaze_hold = gaze_settings()
+        self.prints_xy = prints[:, :2].copy()
+        self.print_s = self.track.project(prints)[0]  # arc length of each footprint along the trackway
+        self.gaze_point, self.gaze_s, self.gaze_print, self._gaze_set_at = None, 0.0, -1, None
 
         # Start centred on the trackway and facing along it. The fossil prints' midline doesn't pass
         # through the model's origin, and the sideways-offset penalties are measured from that midline.
@@ -266,6 +291,11 @@ class TRexEnv:
         ]
         if self.position_control:
             parts.append(self.prev_action)
+        if self.gaze:
+            # where the head should be looking, seen from the skull (see _update_gaze)
+            self._update_gaze()
+            skull = self.data.geom_xpos[self.model.geom("skull").id]
+            parts.append(to_path @ (self.gaze_point - skull[:2]))
         self.observation = np.concatenate(parts)
 
         return np.nan_to_num(self.observation, 0.0)
@@ -337,8 +367,32 @@ class TRexEnv:
         self.last_torso1_off = lateral[2]
 
         self._prev_index = self.index
+        self._gaze_set_at = None  # choose a fresh fixation for this start
 
         return self._get_obs()
+
+    def _update_gaze(self):
+        """Choose where the head should look (see gaze_settings): the footprint gaze_steps
+        footsteps ahead, i.e. gaze_steps - 1 prints beyond the current target. The fixation is
+        held while the animal takes gaze_hold steps and then moves on, so the head locks onto a
+        foothold well ahead, keeps it in view as the body approaches, then jumps to the next one,
+        as people do when picking footholds on rough ground (Matthis et al. 2018). A fixation
+        within GAZE_MIN_LEAD of the skull moves on early; once no print is left ahead of the
+        head, it looks GAZE_PAST_END along the path."""
+        skull_s = self.track.project(self.data.geom_xpos[self.model.geom("skull").id])[0]
+        if (self._gaze_set_at is not None and self.index - self._gaze_set_at < self.gaze_hold
+                and self.gaze_s >= skull_s + GAZE_MIN_LEAD):
+            return
+        first = min(self.index + self.gaze_steps - 1, len(self.print_s) - 1)
+        ahead = [i for i in range(first, len(self.print_s)) if self.print_s[i] >= skull_s + GAZE_MIN_LEAD]
+        if ahead:
+            self.gaze_print = ahead[0]
+            self.gaze_point, self.gaze_s = self.prints_xy[ahead[0]], float(self.print_s[ahead[0]])
+        else:
+            self.gaze_print = -1
+            self.gaze_s = skull_s + GAZE_PAST_END
+            self.gaze_point = self.track.point_at(self.gaze_s)
+        self._gaze_set_at = self.index
 
     def _foot_on_print(self, side, print_name):
         foot = self.left_toe_names if side == "Left" else self.right_toe_names
@@ -717,7 +771,12 @@ class TRexEnv:
 
         xmat = self.data.xmat[self.model.body("skull").id].reshape(3, 3)
         head_forward_vec = xmat[:, 0]
-        head_align = np.dot(head_forward_vec, skull_dir)
+        if self.gaze:  # face the fixated footprint (set in _get_obs this step) instead of along the path
+            gaze = self.gaze_point - skull_pos[:2]
+            look_dir = np.array([*gaze / (np.linalg.norm(gaze) + 1e-6), 0.0])
+        else:
+            look_dir = skull_dir
+        head_align = np.dot(head_forward_vec, look_dir)
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 85 * max(head_align, 0.0) - 5 * head_tilt_up
 
