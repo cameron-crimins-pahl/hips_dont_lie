@@ -8,9 +8,26 @@
 #SBATCH --output=logs/render-%j.out
 #SBATCH --error=logs/render-%j.err
 
+# Render result videos on a GPU node. The login node has no GPU, so MuJoCo falls back to a
+# software renderer there and the floor comes out glitchy. Submit from ~/trex-project;
+# everything after the script name goes straight to make_videos.py:
+#
+#   sbatch render.sh --model best_models/sac-193040-c15dd99-57M.zip --cameras top_down --clean
+#
+# Straight-trackway models (names containing "-straight-") get the straight XML automatically.
+# Videos land in ~/trex-project/scratch/test_videos/; progress is in logs/render-<job id>.out
+
+if [ $# -eq 0 ]; then
+    echo "usage: sbatch render.sh --model best_models/<model>.zip [make_videos.py options]"
+    exit 1
+fi
+case "$*" in
+    *-straight-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_straight.xml} ;;
+esac
+
 export MUJOCO_GL=egl
 module load uv
 cd ~/trex-project
+echo "Node: $SLURMD_NODENAME   XML: ${TREX_XML:-default (curved)}   args: $*"
 
-uv run python make_videos.py --model best_models/sac-130514-4de47ae-52M.zip \
-    --cameras fixed_track --features hud --max-steps 500
+uv run python make_videos.py "$@"

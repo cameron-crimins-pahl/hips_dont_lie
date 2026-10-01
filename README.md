@@ -115,11 +115,18 @@ When training runs on a remote cluster, run TensorBoard on the cluster and forwa
 uv run python make_videos.py --model best_models/<model>.zip --cameras fixed_track,foot,diagonal
 ```
 
-Videos are 1920×1080 at 60 fps in true real time by default. Useful options:
+On the cluster, render on a GPU node, not the login node (without a GPU the floor renders glitchily). `render.sh` passes its arguments to `make_videos.py`, and picks the straight-trackway XML for models whose names contain `-straight-`:
+
+```bash
+sbatch render.sh --model best_models/<model>.zip --cameras top_down --clean
+```
+
+Videos are 1920×1080 at 60 fps in true real time by default, saved to `scratch/test_videos/`. Useful options:
 
 | Option | Effect |
 |---|---|
-| `--cameras` | `diagonal`, `diag_front`, `front`, `top`, `fixed_track`, `track`, `follow_close`, `foot` (close-up of footprint 3) |
+| `--cameras` | `diagonal`, `diag_front`, `front`, `top`, `fixed_track`, `track`, `follow_close`, `foot` (close-up of footprint 3); `follow_hips` and `follow_head` travel beside the animal; `top_down` is a fixed, map-like view of the whole trackway. Default: `fixed_track,follow_hips,front,top_down` |
+| `--clean` | No overlays, markers or text at all; files end in `_clean` |
 | `--features` | Overlays: `hud`, `grf`, `trail`, `trackway`, `froude`, `chronogram`, `hipcompass`, `minimap`, or `all` / `none` / `gait`. `all` (the default) leaves out the minimap; add it with `all,minimap` |
 | `--speed 0.3` | Slow motion (slowest allowed at 60 fps) |
 | `--max-steps 300` | Length in policy steps (20 steps = 1 s) |
