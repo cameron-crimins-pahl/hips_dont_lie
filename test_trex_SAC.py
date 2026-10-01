@@ -63,9 +63,14 @@ class RenderConfig:
     clean: bool = False       # no overlays or MuJoCo markers at all (see viz_extras.clean_scene)
 
 def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models")):
-    """Extract the step count from resume_path's filename and look for a
-    replay buffer with a matching step count in the given directories.
+    """Find the replay buffer saved with resume_path: first the one beside it
+    (<name>_replay_buffer.pkl, as BestModelSaver writes them), else one with a
+    matching step count in the given directories. Step counts alone can match
+    another run's buffer, which is why the exact pair is tried first.
     Returns the buffer path if found, else None."""
+    pair = re.sub(r"\.zip$", "", resume_path) + "_replay_buffer.pkl"
+    if os.path.exists(pair):
+        return pair
     m = re.search(r"(\d+)M", os.path.basename(resume_path))
     if not m:
         print(f"[resume] Could not parse step count from {resume_path}; skipping buffer match.", flush=True)
@@ -785,9 +790,10 @@ def train_trex(resume_path=None):
 
 
 if __name__ == "__main__":
-    # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py).
-    # train_trex(resume_path=None)
-    train_trex(resume_path="best_models/sac-192811-cb1f7b6-51M")
+    # FRESH run from step 0 with mirror augmentation (symmetry) + RSI (depth, in trex_env.py),
+    # unless TREX_RESUME names a checkpoint to continue from (its replay buffer is loaded too):
+    #   sbatch --export=ALL,TREX_RESUME=best_models/sac-192811-cb1f7b6-51M train.sh
+    train_trex(resume_path=os.environ.get("TREX_RESUME") or None)
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
     #   python make_videos.py --model saved_models/trex_sac_final.zip \
