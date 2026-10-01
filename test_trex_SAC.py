@@ -99,7 +99,8 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
-    and e.g. '-gaze5h2' for head-orientation runs (5 steps ahead, each fixation held 2 steps)."""
+    and e.g. '-gaze5h2' for head-orientation runs (5 steps ahead, each fixation held 2 steps), or
+    '-gaze5h2L100' with lock-on (the head takes 100% of the look-down angle)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -109,18 +110,21 @@ def get_run_tag():
     except Exception:
         commit = "nogit"
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
-    gaze_on, steps, hold = gaze_settings()
-    gaze = f"-gaze{steps}h{hold}" if gaze_on else ""
+    gaze_on, steps, hold, lock, pitch = gaze_settings()
+    gaze = (f"-gaze{steps}h{hold}" + (f"L{round(pitch * 100)}" if lock else "")) if gaze_on else ""
     return f"{job_id}-{commit}{trackway}{gaze}"
 
 
 def use_gaze_settings_of(model_path):
     """Set the head-orientation environment variables a checkpoint was trained with, read from its
-    '-gaze<steps>h<hold>' tag, so videos and figures rebuild the same environment. Call this before
-    any env is created. Checkpoints without the tag leave the environment as it is."""
-    m = re.search(r"-gaze(\d+)h(\d+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    '-gaze<steps>h<hold>[L<pitch %>]' tag, so videos and figures rebuild the same environment. Call
+    this before any env is created. Checkpoints without the tag leave the environment as it is."""
+    m = re.search(r"-gaze(\d+)h(\d+)(?:L(\d+))?(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:
-        os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2))
+        os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2),
+                          TREX_GAZE_LOCK="1" if m.group(3) else "0")
+        if m.group(3):
+            os.environ["TREX_GAZE_PITCH"] = str(int(m.group(3)) / 100)
 
 
 def resolve_features(tokens):
@@ -209,7 +213,7 @@ LEG_PAIRS = [
 ]
 
 
-def build_mirror_maps(model, gaze=False):
+def build_mirror_maps(model, gaze=False, gaze_lock=False):
     """
     Returns (obs_perm, obs_sign, act_perm, act_sign) for sagittal mirroring.
     Sign-flip rule: a hinge flips iff its axis lies in the mirror (x-z) plane
@@ -250,6 +254,8 @@ def build_mirror_maps(model, gaze=False):
         perm += list(b + act_perm); sgn += list(act_sign);   b += len(act_perm)
     if gaze:                                                        # skull -> gaze target: -y
         perm += [b, b + 1];              sgn += [1, -1];      b += 2
+    if gaze_lock:                                                   # gaze target height: unchanged
+        perm += [b];                     sgn += [1];          b += 1
     obs_perm = np.array(perm)
     obs_sign = np.array(sgn, dtype=np.float32)
     return obs_perm, obs_sign, act_perm, act_sign
@@ -338,6 +344,9 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
         look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
         target = f"print {env.gaze_print + 1}" if env.gaze_print >= 0 else "path"
         head_dir += f" (look {look_deg:+.1f}deg at {target})"
+        if env.gaze_lock:  # nose pitch now, and what lock-on wants (negative = tipped down)
+            want = -np.degrees(np.arctan2(skull_pos[2] - env.gaze_z, np.linalg.norm(gaze))) * env.gaze_pitch
+            head_dir += f"  PITCH {np.degrees(np.arcsin(np.clip(skull_forward[2], -1, 1))):+.0f}deg (want {want:+.0f})"
     draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
@@ -775,7 +784,7 @@ def train_trex(resume_path=None):
     else:
         # ---- build & verify the mirror maps from the raw model ----
         raw_env = TRexEnv(XML_PATH)
-        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze)
+        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze, gaze_lock=raw_env.gaze_lock)
         obs_perm, obs_sign, _, _ = maps
         sample = raw_env.reset()
         assert np.allclose(sample[obs_perm][obs_perm] * obs_sign * obs_sign, sample), \
