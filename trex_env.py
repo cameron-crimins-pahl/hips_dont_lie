@@ -835,8 +835,8 @@ class TRexEnv:
             if self.gaze_on_target:
                 total_reward += self.gaze_bonus
 
-        if skull_pos[2] < neck2_pos[2]:
-            total_reward += -100
+        # if skull_pos[2] < neck2_pos[2]:
+        #     total_reward += -100
 
         if abs(skull_off) >.05 and not self.gaze:  # with gaze on, the head may leave the midline to aim
             total_reward += -40
