@@ -857,7 +857,9 @@ class TRexEnv:
         # Head below the neck. The skull's centre sits 0.55 m in front of the joint it nods at, so in
         # lock-on mode, where looking at a print means tipping the head down there, the joint's height
         # is checked instead: nodding to look isn't counted as a dropped head.
+
         head_z = self.data.xanchor[self._head_joint][2] if self.gaze_lock else skull_pos[2]
+        
         if head_z < neck2_pos[2]:
             total_reward += -100
 
