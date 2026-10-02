@@ -91,9 +91,9 @@ This starts a fresh run. Environment variables (set at submit time on the cluste
 |---|---|
 | `TREX_XML` | Body and trackway, e.g. `trexml_GOLD22_7500kg_pd_straight.xml`; runs are tagged `-straight` |
 | `TREX_RESUME` | Continue from a checkpoint, e.g. `best_models/sac-<job>-<commit>-50M`; the replay buffer saved beside it is loaded too |
-| `TREX_GAZE=1` | Head orientation: the head is rewarded for pointing at a footprint ahead, and the policy is told where it is. Runs are tagged e.g. `-gaze5h2` |
-| `TREX_GAZE_STEPS`, `TREX_GAZE_HOLD` | How many footsteps ahead it looks (default 5) and for how many footfalls each fixation is held (default 2) |
-| `TREX_GAZE_LOCK=1` | With `TREX_GAZE=1`: the nose locks onto the print in 3D, tipping down as well as turning, with a sharp reward within ~10° of it. The head-below-neck and stay-on-the-midline checks move to the head joint and the base of the neck so the head is free to look. Runs are tagged e.g. `-gaze5h2L100` |
+| `TREX_GAZE=1` | Head orientation: the head is rewarded for pointing at a footprint ahead, and the policy is told where it is. Runs are tagged e.g. `-gaze8h3` |
+| `TREX_GAZE_STEPS`, `TREX_GAZE_HOLD` | How many footsteps ahead it looks (default 8) and for how many footfalls each fixation is held (default 3): prints 8, 11, 14, 17, then the last |
+| `TREX_GAZE_LOCK=1` | With `TREX_GAZE=1`: the nose locks onto the print in 3D, tipping down as well as turning, with a sharp reward within ~10° of it. The head-below-neck and stay-on-the-midline checks move to the head joint and the base of the neck so the head is free to look. Runs are tagged e.g. `-gaze8h3L100` |
 | `TREX_GAZE_PITCH` | Lock-on only: share of the look-down angle the head takes (default 1.0 = nose right at the print; 0.5 leaves half to the eyes) |
 | `TREX_WARMSTART` | Start a new run from a trained policy's weights, e.g. to add the gaze inputs to a policy that already walks |
 

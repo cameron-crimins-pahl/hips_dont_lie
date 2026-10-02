@@ -24,8 +24,9 @@ def gaze_settings():
     """Head-orientation settings, read from the environment so a job turns them on at submit time:
     TREX_GAZE=1 rewards the head for pointing at a footprint ahead instead of along the path, and
     tells the policy where that print is (2 extra observations). TREX_GAZE_STEPS is how many
-    footsteps ahead it looks (1 = the print the next foot lands on; default 5) and TREX_GAZE_HOLD
-    how many footfalls each fixation is held before moving on (default 2).
+    footsteps ahead it looks (1 = the print the next foot lands on; default 8) and TREX_GAZE_HOLD
+    how many footfalls each fixation is held before moving on (default 3), which on an 18-print
+    trackway locks onto prints 8, 11, 14, 17, then the last.
     TREX_GAZE_LOCK=1 (with TREX_GAZE=1) makes the head lock on in 3D: the nose is rewarded for
     pointing at the print itself, tipping down as well as turning, with a sharp extra reward within
     about GAZE_LOCK_WIDTH of it; the policy is also told how far below the head the print is (a 3rd
@@ -34,7 +35,7 @@ def gaze_settings():
     Returns (on, steps, hold, lock, pitch)."""
     on = os.environ.get("TREX_GAZE", "0") == "1"
     lock = on and os.environ.get("TREX_GAZE_LOCK", "0") == "1"
-    return (on, int(os.environ.get("TREX_GAZE_STEPS", 5)), int(os.environ.get("TREX_GAZE_HOLD", 2)),
+    return (on, int(os.environ.get("TREX_GAZE_STEPS", 8)), int(os.environ.get("TREX_GAZE_HOLD", 3)),
             lock, float(os.environ.get("TREX_GAZE_PITCH", 1.0)))
 
 
