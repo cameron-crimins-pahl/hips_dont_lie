@@ -826,16 +826,18 @@ def train_trex(resume_path=None):
         
         BestModelSaver(eval_env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR, eval_freq=25000, deterministic=True, render=False, verbose=1),
 
-        CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/", name_prefix="trex_sac", save_replay_buffer=True),
+        CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/", name_prefix=f"trex_sac_{run_tag}", save_replay_buffer=True),
 
         
         CheckpointKeepN(save_freq=max(5_000_000 // 4, 1), save_path="./saved_models/",
-                name_prefix="trex_sac", save_replay_buffer=True,
+                name_prefix=f"trex_sac_{run_tag}", save_replay_buffer=True,
                 keep_buffers=2, verbose=1)
     ]
 
-    final_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_final")
-    interrupted_model_path = os.path.join(SAVED_MODELS_DIR, "trex_sac_interrupted")
+    # periodic and final checkpoints carry the run tag too, so runs training at the same time
+    # (both counting from step 0) don't overwrite each other's files or prune each other's buffers
+    final_model_path = os.path.join(SAVED_MODELS_DIR, f"trex_sac_{run_tag}_final")
+    interrupted_model_path = os.path.join(SAVED_MODELS_DIR, f"trex_sac_{run_tag}_interrupted")
     try:
         model.learn(
             total_timesteps=55_000_000,
