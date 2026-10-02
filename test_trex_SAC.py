@@ -99,8 +99,7 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
-    and e.g. '-gaze5h2' for head-orientation runs (5 steps ahead, each fixation held 2 steps), or
-    '-gaze5h2L100' with lock-on (the head takes 100% of the look-down angle)."""
+    and e.g. '-aim8h3b55' for head-aiming runs (target 8 steps ahead, each kept 3 steps, bonus 55)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -110,21 +109,19 @@ def get_run_tag():
     except Exception:
         commit = "nogit"
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
-    gaze_on, steps, hold, lock, pitch = gaze_settings()
-    gaze = (f"-gaze{steps}h{hold}" + (f"L{round(pitch * 100)}" if lock else "")) if gaze_on else ""
+    gaze_on, steps, hold, bonus = gaze_settings()
+    gaze = f"-aim{steps}h{hold}b{bonus:g}" if gaze_on else ""
     return f"{job_id}-{commit}{trackway}{gaze}"
 
 
 def use_gaze_settings_of(model_path):
     """Set the head-orientation environment variables a checkpoint was trained with, read from its
-    '-gaze<steps>h<hold>[L<pitch %>]' tag, so videos and figures rebuild the same environment. Call
-    this before any env is created. Checkpoints without the tag leave the environment as it is."""
-    m = re.search(r"-gaze(\d+)h(\d+)(?:L(\d+))?(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    '-aim<steps>h<hold>b<bonus>' tag, so videos and figures rebuild the same environment. Call this
+    before any env is created. Checkpoints without the tag leave the environment as it is."""
+    m = re.search(r"-aim(\d+)h(\d+)b([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:
         os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2),
-                          TREX_GAZE_LOCK="1" if m.group(3) else "0")
-        if m.group(3):
-            os.environ["TREX_GAZE_PITCH"] = str(int(m.group(3)) / 100)
+                          TREX_GAZE_BONUS=m.group(3))
 
 
 def resolve_features(tokens):
@@ -213,7 +210,7 @@ LEG_PAIRS = [
 ]
 
 
-def build_mirror_maps(model, gaze=False, gaze_lock=False):
+def build_mirror_maps(model, gaze=False):
     """
     Returns (obs_perm, obs_sign, act_perm, act_sign) for sagittal mirroring.
     Sign-flip rule: a hinge flips iff its axis lies in the mirror (x-z) plane
@@ -252,10 +249,8 @@ def build_mirror_maps(model, gaze=False, gaze_lock=False):
     act_sign = np.array([1.0] + list(sign), dtype=np.float32)
     if uses_position_control(model):                                # previous action
         perm += list(b + act_perm); sgn += list(act_sign);   b += len(act_perm)
-    if gaze:                                                        # skull -> gaze target: -y
+    if gaze:                                                        # skull -> target print: -y
         perm += [b, b + 1];              sgn += [1, -1];      b += 2
-    if gaze_lock:                                                   # gaze target height: unchanged
-        perm += [b];                     sgn += [1];          b += 1
     obs_perm = np.array(perm)
     obs_sign = np.array(sgn, dtype=np.float32)
     return obs_perm, obs_sign, act_perm, act_sign
@@ -338,15 +333,12 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
     draw_row("CAMERA", camera or CAMERA, 1)
     head_dir = f"{yaw_deg:+.1f}deg"
     if getattr(env, "gaze", False) and env.gaze_point is not None:
-        # where the reward wants the head to point, on the same scale, and which print that is
+        # where the target print is, on the same scale, and whether the aim bonus is being paid
         gaze = env.gaze_point - skull_pos[:2]
         look_rad = np.arctan2(gaze[1], gaze[0]) - skull_path_heading
         look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
         target = f"print {env.gaze_print + 1}" if env.gaze_print >= 0 else "path"
-        head_dir += f" (look {look_deg:+.1f}deg at {target})"
-        if env.gaze_lock:  # nose pitch now, and what lock-on wants (negative = tipped down)
-            want = -np.degrees(np.arctan2(skull_pos[2] - env.gaze_z, np.linalg.norm(gaze))) * env.gaze_pitch
-            head_dir += f"  PITCH {np.degrees(np.arcsin(np.clip(skull_forward[2], -1, 1))):+.0f}deg (want {want:+.0f})"
+        head_dir += f" (target {look_deg:+.1f}deg at {target}){'  ON TARGET' if env.gaze_on_target else ''}"
     draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
@@ -784,7 +776,7 @@ def train_trex(resume_path=None):
     else:
         # ---- build & verify the mirror maps from the raw model ----
         raw_env = TRexEnv(XML_PATH)
-        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze, gaze_lock=raw_env.gaze_lock)
+        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze)
         obs_perm, obs_sign, _, _ = maps
         sample = raw_env.reset()
         assert np.allclose(sample[obs_perm][obs_perm] * obs_sign * obs_sign, sample), \
@@ -861,7 +853,7 @@ if __name__ == "__main__":
     #   sbatch --export=ALL,TREX_RESUME=best_models/sac-192811-cb1f7b6-51M train.sh
     # Head orientation on a policy that already walks: a new run warm-started from its weights,
     #   sbatch --export=ALL,TREX_GAZE=1,TREX_WARMSTART=best_models/sac-193040-c15dd99-57M train.sh
-    # (TREX_GAZE_STEPS / TREX_GAZE_HOLD change how far ahead it looks and how long; see trex_env.py)
+    # (TREX_GAZE_STEPS / TREX_GAZE_HOLD change which print it aims at and for how long; see trex_env.py)
     train_trex(resume_path=os.environ.get("TREX_RESUME") or None)
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
