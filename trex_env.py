@@ -15,7 +15,8 @@ ACTION_RATE_WEIGHT = 5.0   # x sum of squared change in each joint command betwe
 EFFORT_WEIGHT = 5.0        # x sum of squared joint torque as a fraction of that joint's max
 
 # Head aiming ("gaze"), off unless TREX_GAZE=1: see gaze_settings() and TRexEnv._update_gaze().
-GAZE_AIM_TOLERANCE = np.radians(10.0)   # "on target": nose within this angle, left-right, of the print
+GAZE_AIM_TOLERANCE = np.radians(10.0)   # "on target": nose within this angle of the line down to the print
+GAZE_MAX_LOOK_DOWN = np.radians(35.0)   # most the nose must tip down: about the head's own nod range
 GAZE_MIN_LEAD = 1.0   # m along the path: a target this close to the skull moves on early
 GAZE_PAST_END = 6.0   # m ahead of the skull to look once no print is left ahead of the head
 
@@ -25,14 +26,18 @@ def gaze_settings():
     TREX_GAZE=1 replaces the two head terms that hold the head straight along the path (the reward
     for the nose facing the path direction, up to 85, and the -40 for the skull more than 5 cm off
     the midline) with a flat bonus (TREX_GAZE_BONUS, default 85, the old term's maximum) each step
-    the nose points (left-right) within GAZE_AIM_TOLERANCE of a target footprint ahead, and tells
-    the policy where that print is (2 extra observations). The rest of the reward is unchanged.
+    the nose points within GAZE_AIM_TOLERANCE of the line from the skull down to a target footprint
+    ahead (see gaze_aim), and tells the policy where that print is (2 extra observations). The rest
+    of the reward is unchanged.
     TREX_GAZE_STEPS is how many footsteps ahead the target is (1 = the print the next foot lands
     on; default 8) and TREX_GAZE_HOLD how many footfalls each target is kept before moving on
     (default 3), which on an 18-print trackway gives prints 8, 11, 14, 17, then the last.
     Returns (on, steps, hold, bonus)."""
+
     on = os.environ.get("TREX_GAZE", "0") == "1"
+
     return (on, int(os.environ.get("TREX_GAZE_STEPS", 8)), int(os.environ.get("TREX_GAZE_HOLD", 3)),
+            
             float(os.environ.get("TREX_GAZE_BONUS", 85)))
 
 
@@ -398,6 +403,16 @@ class TRexEnv:
             self.gaze_s = skull_s + GAZE_PAST_END
             self.gaze_point = self.track.point_at(self.gaze_s)
         self._gaze_set_at = self.index
+
+    def gaze_aim(self, skull_pos):
+        """Unit vector the nose should point along: toward the target print on the ground, tipped
+        down by the angle the print lies below the skull, but at most GAZE_MAX_LOOK_DOWN (about as far
+        as the head nods at its own joint; for a closer print the eyes would do the rest). Recomputed
+        every step, so the head has to keep tipping down as the print comes closer."""
+        to_print = self.gaze_point - skull_pos[:2]
+        dist = np.linalg.norm(to_print) + 1e-6
+        down = min(np.arctan2(skull_pos[2], dist), GAZE_MAX_LOOK_DOWN)  # prints lie on the ground, z = 0
+        return np.array([*(to_print / dist) * np.cos(down), -np.sin(down)])
 
     def _foot_on_print(self, side, print_name):
         foot = self.left_toe_names if side == "Left" else self.right_toe_names
@@ -828,10 +843,9 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        if self.gaze:  # flat bonus while the nose points (left-right) at the target print (see gaze_settings)
-            to_print = self.gaze_point - skull_pos[:2]
-            miss = np.arctan2(head_forward_vec[1], head_forward_vec[0]) - np.arctan2(to_print[1], to_print[0])
-            self.gaze_on_target = abs(np.arctan2(np.sin(miss), np.cos(miss))) < GAZE_AIM_TOLERANCE
+        if self.gaze:  # flat bonus while the nose points down at the target print (see gaze_settings)
+            miss = np.arccos(np.clip(head_forward_vec @ self.gaze_aim(skull_pos), -1.0, 1.0))
+            self.gaze_on_target = miss < GAZE_AIM_TOLERANCE
             if self.gaze_on_target:
                 total_reward += self.gaze_bonus
 

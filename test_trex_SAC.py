@@ -99,7 +99,7 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
-    and e.g. '-aim8h3b55' for head-aiming runs (target 8 steps ahead, each kept 3 steps, bonus 55)."""
+    and e.g. '-look8h3b85' for head-aiming runs (target 8 steps ahead, each kept 3 steps, bonus 85)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -110,15 +110,16 @@ def get_run_tag():
         commit = "nogit"
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
     gaze_on, steps, hold, bonus = gaze_settings()
-    gaze = f"-aim{steps}h{hold}b{bonus:g}" if gaze_on else ""
+    gaze = f"-look{steps}h{hold}b{bonus:g}" if gaze_on else ""
     return f"{job_id}-{commit}{trackway}{gaze}"
 
 
 def use_gaze_settings_of(model_path):
     """Set the head-orientation environment variables a checkpoint was trained with, read from its
-    '-aim<steps>h<hold>b<bonus>' tag, so videos and figures rebuild the same environment. Call this
-    before any env is created. Checkpoints without the tag leave the environment as it is."""
-    m = re.search(r"-aim(\d+)h(\d+)b([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    '-look<steps>h<hold>b<bonus>' tag (or '-aim...', the earlier left-right-only version, whose
+    observations are the same), so videos and figures rebuild the same environment. Call this before
+    any env is created. Checkpoints without the tag leave the environment as it is."""
+    m = re.search(r"-(?:look|aim)(\d+)h(\d+)b([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:
         os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2),
                           TREX_GAZE_BONUS=m.group(3))
@@ -333,12 +334,16 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
     draw_row("CAMERA", camera or CAMERA, 1)
     head_dir = f"{yaw_deg:+.1f}deg"
     if getattr(env, "gaze", False) and env.gaze_point is not None:
-        # where the target print is, on the same scale, and whether the aim bonus is being paid
+        # where the target print is, on the same scale, how far down the nose should tip to it,
+        # the nose's own pitch (negative = down), and whether the aim bonus is being paid
         gaze = env.gaze_point - skull_pos[:2]
         look_rad = np.arctan2(gaze[1], gaze[0]) - skull_path_heading
         look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
         target = f"print {env.gaze_print + 1}" if env.gaze_print >= 0 else "path"
-        head_dir += f" (target {look_deg:+.1f}deg at {target}){'  ON TARGET' if env.gaze_on_target else ''}"
+        want_pitch = np.degrees(np.arcsin(env.gaze_aim(skull_pos)[2]))
+        nose_pitch = np.degrees(np.arcsin(np.clip(skull_forward[2], -1, 1)))
+        head_dir += (f" (target {look_deg:+.1f}deg at {target})  PITCH {nose_pitch:+.0f}deg (target {want_pitch:+.0f})"
+                     f"{'  ON TARGET' if env.gaze_on_target else ''}")
     draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
