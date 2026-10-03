@@ -99,7 +99,7 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
-    and e.g. '-lock8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
+    and e.g. '-face8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
     bonus 40)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
@@ -111,16 +111,16 @@ def get_run_tag():
         commit = "nogit"
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
     gaze_on, steps, hold, bonus = gaze_settings()
-    gaze = f"-lock{steps}h{hold}b{bonus:g}" if gaze_on else ""
+    gaze = f"-face{steps}h{hold}b{bonus:g}" if gaze_on else ""
     return f"{job_id}-{commit}{trackway}{gaze}"
 
 
 def use_gaze_settings_of(model_path):
     """Set the head-orientation environment variables a checkpoint was trained with, read from its
-    '-lock<steps>h<hold>b<bonus>' tag (or '-look...' / '-aim...', earlier flat-bonus versions whose
+    '-face<steps>h<hold>b<bonus>' tag (or '-lock...' / '-look...' / '-aim...', earlier versions whose
     observations are the same), so videos and figures rebuild the same environment. Call this before
     any env is created. Checkpoints without the tag leave the environment as it is."""
-    m = re.search(r"-(?:lock|look|aim)(\d+)h(\d+)b([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    m = re.search(r"-(?:face|lock|look|aim)(\d+)h(\d+)b([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:
         os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2),
                           TREX_GAZE_BONUS=m.group(3))
@@ -341,9 +341,8 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
         look_rad = np.arctan2(gaze[1], gaze[0]) - skull_path_heading
         look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
         target = f"print {env.gaze_print + 1}" if env.gaze_print >= 0 else "path"
-        want_pitch = np.degrees(np.arcsin(env.gaze_aim(skull_pos)[2]))
         nose_pitch = np.degrees(np.arcsin(np.clip(skull_forward[2], -1, 1)))
-        head_dir += (f" (target {look_deg:+.1f}deg at {target})  PITCH {nose_pitch:+.0f}deg (target {want_pitch:+.0f})"
+        head_dir += (f" (target {look_deg:+.1f}deg at {target})  PITCH {nose_pitch:+.0f}deg (target level)"
                      f"{'  ON TARGET' if env.gaze_on_target else ''}")
     draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)
@@ -412,7 +411,8 @@ class TRexGymWrapper(gym.Env):
     def step(self, action):
         obs, reward, done, info = self.env.step(action)
         if self.env.gaze:  # for GazeLoggingCallback
-            info = {**info, "gaze_on_target": bool(self.env.gaze_on_target), "gaze_miss_deg": float(np.degrees(self.env.gaze_miss))}
+            info = {**info, "gaze_on_target": bool(self.env.gaze_on_target), "gaze_miss_deg": float(np.degrees(self.env.gaze_miss)),
+                    "nose_pitch_deg": float(np.degrees(self.env.gaze_pitch))}
         return obs.astype(np.float32), float(reward), bool(done), bool(done), info
 
     def render(self):
@@ -657,23 +657,26 @@ class ClampSdeLogStd(BaseCallback):
 
 
 class GazeLoggingCallback(BaseCallback):
-    """For head-aiming runs (TREX_GAZE=1): logs, over all training envs, the share of steps the nose
-    was on its target print (custom/gaze_on_target) and the mean angle between the nose and the line
-    down to that print (custom/gaze_miss_deg), every log_freq steps. The angle falls as the policy
-    learns to aim, even before it locks on. Logs nothing for other runs."""
+    """For head-aiming runs (TREX_GAZE=1): logs, over all training envs and every log_freq steps,
+    the share of steps the nose was on target, i.e. aimed left-right at its print and level
+    (custom/gaze_on_target), the mean left-right angle between the nose and the print
+    (custom/gaze_miss_deg), and the mean nose pitch, + = up (custom/nose_pitch_deg). Logs nothing
+    for other runs."""
     def __init__(self, log_freq=5000, verbose=0):
         super().__init__(verbose)
         self.log_freq = log_freq
-        self.hits, self.miss, self.n = 0, 0.0, 0
+        self.hits, self.miss, self.pitch, self.n = 0, 0.0, 0.0, 0
 
     def _on_step(self) -> bool:
         for info in self.locals.get("infos", []):
             if "gaze_on_target" in info:
-                self.hits += info["gaze_on_target"]; self.miss += info["gaze_miss_deg"]; self.n += 1
+                self.hits += info["gaze_on_target"]; self.miss += info["gaze_miss_deg"]
+                self.pitch += info["nose_pitch_deg"]; self.n += 1
         if self.n and self.n_calls % self.log_freq == 0:
             self.logger.record("custom/gaze_on_target", self.hits / self.n)
             self.logger.record("custom/gaze_miss_deg", self.miss / self.n)
-            self.hits, self.miss, self.n = 0, 0.0, 0
+            self.logger.record("custom/nose_pitch_deg", self.pitch / self.n)
+            self.hits, self.miss, self.pitch, self.n = 0, 0.0, 0.0, 0
         return True
 
 
