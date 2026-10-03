@@ -23,12 +23,13 @@ GAZE_PAST_END = 6.0   # m ahead of the skull to look once no print is left ahead
 
 def gaze_settings():
     """Head-aiming settings, read from the environment so a job turns them on at submit time.
-    TREX_GAZE=1 replaces the two head terms that hold the head straight along the path (the reward
-    for the nose facing the path direction, up to 85, and the -40 for the skull more than 5 cm off
-    the midline) with a flat bonus (TREX_GAZE_BONUS, default 85, the old term's maximum) each step
-    the nose points within GAZE_AIM_TOLERANCE of the line from the skull down to a target footprint
-    ahead (see gaze_aim), and tells the policy where that print is (2 extra observations). The rest
-    of the reward is unchanged.
+    TREX_GAZE=1 points the head term at a target footprint ahead instead of along the path: the
+    reward for the nose facing the path direction (85 x cosine of the angle between them) is
+    measured against the line from the skull down to the print instead (see gaze_aim), so every
+    degree closer pays a little; a flat lock-on bonus (TREX_GAZE_BONUS, default 40) is added while
+    the nose is within GAZE_AIM_TOLERANCE of that line; the -40 for the skull more than 5 cm off
+    the midline is dropped so the head can turn; and the policy is told where the print is (2 extra
+    observations). The rest of the reward is unchanged.
     TREX_GAZE_STEPS is how many footsteps ahead the target is (1 = the print the next foot lands
     on; default 8) and TREX_GAZE_HOLD how many footfalls each target is kept before moving on
     (default 3), which on an 18-print trackway gives prints 8, 11, 14, 17, then the last.
@@ -38,7 +39,7 @@ def gaze_settings():
 
     return (on, int(os.environ.get("TREX_GAZE_STEPS", 8)), int(os.environ.get("TREX_GAZE_HOLD", 3)),
             
-            float(os.environ.get("TREX_GAZE_BONUS", 85)))
+            float(os.environ.get("TREX_GAZE_BONUS", 40)))
 
 
 def uses_position_control(model):
@@ -158,7 +159,7 @@ class TRexEnv:
         self.prints_xy = prints[:, :2].copy()
         self.print_s = self.track.project(prints)[0]  # arc length of each footprint along the trackway
         self.gaze_point, self.gaze_s, self.gaze_print, self._gaze_set_at = None, 0.0, -1, None
-        self.gaze_on_target = False
+        self.gaze_on_target, self.gaze_miss = False, np.pi
 
         # Start centred on the trackway and facing along it. The fossil prints' midline doesn't pass
         # through the model's origin, and the sideways-offset penalties are measured from that midline.
@@ -794,8 +795,11 @@ class TRexEnv:
         head_align = np.dot(head_forward_vec, skull_dir)
         head_tilt_up = max(0.0, head_forward_vec[2])
         head_forward_reward = 85 * max(head_align, 0.0) - 5 * head_tilt_up
-        if self.gaze:  # the flat aim bonus below replaces facing along the path
-            head_forward_reward = -5 * head_tilt_up
+        if self.gaze:  # face down at the target print instead of along the path (see gaze_settings)
+            gaze_align = head_forward_vec @ self.gaze_aim(skull_pos)
+            self.gaze_miss = np.arccos(np.clip(gaze_align, -1.0, 1.0))
+            self.gaze_on_target = self.gaze_miss < GAZE_AIM_TOLERANCE
+            head_forward_reward = 85 * max(gaze_align, 0.0) - 5 * head_tilt_up
 
         # if self.total_env_steps > self.early_training_cutoff:
         hip_xmat = self.data.xmat[self.model.body("torso2").id].reshape(3, 3)
@@ -843,11 +847,8 @@ class TRexEnv:
 
         total_reward = contact_reward + balance_reward + head_forward_reward
 
-        if self.gaze:  # flat bonus while the nose points down at the target print (see gaze_settings)
-            miss = np.arccos(np.clip(head_forward_vec @ self.gaze_aim(skull_pos), -1.0, 1.0))
-            self.gaze_on_target = miss < GAZE_AIM_TOLERANCE
-            if self.gaze_on_target:
-                total_reward += self.gaze_bonus
+        if self.gaze and self.gaze_on_target:  # flat lock-on bonus (see gaze_settings)
+            total_reward += self.gaze_bonus
 
         # if skull_pos[2] < neck2_pos[2]:
         #     total_reward += -100

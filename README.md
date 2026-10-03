@@ -91,8 +91,8 @@ This starts a fresh run. Environment variables (set at submit time on the cluste
 |---|---|
 | `TREX_XML` | Body and trackway, e.g. `trexml_GOLD22_7500kg_pd_straight.xml`; runs are tagged `-straight` |
 | `TREX_RESUME` | Continue from a checkpoint, e.g. `best_models/sac-<job>-<commit>-50M`; the replay buffer saved beside it is loaded too |
-| `TREX_GAZE=1` | Head aiming: the two terms that hold the head straight along the path (the reward for the nose facing the path direction, and the −40 for the skull more than 5 cm off the midline) are replaced by a flat reward each step the nose points within 10° of the line from the skull down to a target footprint ahead (the downward part capped at 35°, about the head's own nod range), so it has to look down at the print and keep tipping as it comes closer. The policy is told where that print is. The rest of the reward is unchanged. Runs are tagged e.g. `-look8h3b85` |
-| `TREX_GAZE_BONUS` | Size of that reward (default 85, the maximum of the path-facing term it replaces) |
+| `TREX_GAZE=1` | Head aiming: the head term that rewards the nose for facing along the path (85 × cosine of the angle) is aimed instead along the line from the skull down to a target footprint ahead (the downward part capped at 35°, about the head's own nod range), so every degree closer pays a little; a flat lock-on bonus is added within 10° of that line; the −40 for the skull more than 5 cm off the midline is dropped. The policy is told where the print is. TensorBoard shows `custom/gaze_on_target` (share of steps locked on) and `custom/gaze_miss_deg` (average aiming error). Runs are tagged e.g. `-lock8h3b40` |
+| `TREX_GAZE_BONUS` | Size of the lock-on bonus (default 40) |
 | `TREX_GAZE_STEPS`, `TREX_GAZE_HOLD` | How many footsteps ahead the target print is (default 8) and for how many footfalls each target is kept (default 3): prints 8, 11, 14, 17, then the last |
 | `TREX_WARMSTART` | Start a new run from a trained policy's weights, e.g. to add the gaze inputs to a policy that already walks |
 
