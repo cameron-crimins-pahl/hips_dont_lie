@@ -99,8 +99,8 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
-    and e.g. '-face8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
-    bonus 40)."""
+    and e.g. '-snout8h3b40d12.5' for head-aiming runs (target 8 steps ahead, each kept 3 steps,
+    lock-on bonus 40, head held 12.5 deg snout-down)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -110,20 +110,24 @@ def get_run_tag():
     except Exception:
         commit = "nogit"
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
-    gaze_on, steps, hold, bonus = gaze_settings()
-    gaze = f"-face{steps}h{hold}b{bonus:g}" if gaze_on else ""
+    gaze_on, steps, hold, bonus, pitch = gaze_settings()
+    gaze = f"-snout{steps}h{hold}b{bonus:g}d{-pitch:g}" if gaze_on else ""
     return f"{job_id}-{commit}{trackway}{gaze}"
 
 
 def use_gaze_settings_of(model_path):
     """Set the head-orientation environment variables a checkpoint was trained with, read from its
-    '-face<steps>h<hold>b<bonus>' tag (or '-lock...' / '-look...' / '-aim...', earlier versions whose
-    observations are the same), so videos and figures rebuild the same environment. Call this before
-    any env is created. Checkpoints without the tag leave the environment as it is."""
-    m = re.search(r"-(?:face|lock|look|aim)(\d+)h(\d+)b([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    '-snout<steps>h<hold>b<bonus>d<degrees down>' tag (or '-face...' / '-lock...' / '-look...' /
+    '-aim...', earlier versions whose observations are the same), so videos and figures rebuild the
+    same environment. Call this before any env is created. Checkpoints without the tag leave the
+    environment as it is."""
+    m = re.search(r"-(?:snout|face|lock|look|aim)(\d+)h(\d+)b([\d.]+?)(?:d([\d.]+))?(?:-|$)",
+                  os.path.splitext(os.path.basename(model_path))[0])
     if m:
         os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2),
                           TREX_GAZE_BONUS=m.group(3))
+        if m.group(4):
+            os.environ["TREX_HEAD_PITCH"] = str(-float(m.group(4)))
 
 
 def resolve_features(tokens):
@@ -335,15 +339,19 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
     draw_row("CAMERA", camera or CAMERA, 1)
     head_dir = f"{yaw_deg:+.1f}deg"
     if getattr(env, "gaze", False) and env.gaze_point is not None:
-        # where the target print is, on the same scale, how far down the nose should tip to it,
-        # the nose's own pitch (negative = down), and whether the aim bonus is being paid
+        # measured along the snout line (as the reward is): its left-right direction, where the
+        # target print is on the same scale, its tilt (negative = down) against the target head
+        # angle, and whether the lock-on bonus is being paid
+        snout = env.data.xmat[env.model.body("skull").id].reshape(3, 3) @ env._snout_local
+        snout_yaw = np.arctan2(snout[1], snout[0]) - skull_path_heading
         gaze = env.gaze_point - skull_pos[:2]
         look_rad = np.arctan2(gaze[1], gaze[0]) - skull_path_heading
-        look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
+        wrap = lambda a: np.degrees(np.arctan2(np.sin(a), np.cos(a)))
         target = f"print {env.gaze_print + 1}" if env.gaze_print >= 0 else "path"
-        nose_pitch = np.degrees(np.arcsin(np.clip(skull_forward[2], -1, 1)))
-        head_dir += (f" (target {look_deg:+.1f}deg at {target})  PITCH {nose_pitch:+.0f}deg (target level)"
-                     f"{'  ON TARGET' if env.gaze_on_target else ''}")
+        snout_pitch = np.degrees(np.arcsin(np.clip(snout[2], -1, 1)))
+        head_dir = (f"{wrap(snout_yaw):+.1f}deg (target {wrap(look_rad):+.1f}deg at {target})  "
+                    f"SNOUT {snout_pitch:+.0f}deg (target {env.head_pitch:+.1f})"
+                    f"{'  ON TARGET' if env.gaze_on_target else ''}")
     draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
