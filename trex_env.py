@@ -48,6 +48,26 @@ def gaze_settings():
             float(os.environ.get("TREX_GAZE_BONUS", 40)), float(os.environ.get("TREX_HEAD_PITCH", -12.5)))
 
 
+# Head leading the path ("lead"), off unless TREX_LEAD=1: see lead_settings() and TRexEnv.lead_line().
+LEAD_LINE_TOLERANCE = 0.05   # m: the skull counts as on the sighting line within this distance of it
+
+
+def lead_settings():
+    """Head-leading settings, read from the environment so a job turns them on at submit time.
+    TREX_LEAD=1 makes the head lead the body along the path, as if sighting along it. The skull must
+    stay within LEAD_LINE_TOLERANCE of the straight line from the hips to the trackway's midline
+    TREX_LEAD_DIST m ahead of them (default 7), or lose TREX_LEAD_PENALTY per step (default 40);
+    this replaces the -40 for the skull more than 5 cm off the midline. On straight stretches the
+    line is the midline; on bends it cuts inside the curve, so the head moves into each bend ahead of
+    the body. The head term (the nose facing along the path) is replaced by 85 x the cosine of the
+    left-right angle between the snout line and the sighting line, less GAZE_PITCH_WEIGHT per degree
+    the snout is tipped more than GAZE_PITCH_BAND from TREX_HEAD_PITCH (default -12.5, see
+    gaze_settings). The policy is told where the point ahead is (2 extra observations).
+    Returns (on, distance, penalty)."""
+    on = os.environ.get("TREX_LEAD", "0") == "1"
+    return on, float(os.environ.get("TREX_LEAD_DIST", 7.0)), float(os.environ.get("TREX_LEAD_PENALTY", 40.0))
+
+
 def uses_position_control(model):
     return bool(np.any(model.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE))
 
@@ -166,6 +186,9 @@ class TRexEnv:
         self.print_s = self.track.project(prints)[0]  # arc length of each footprint along the trackway
         self.gaze_point, self.gaze_s, self.gaze_print, self._gaze_set_at = None, 0.0, -1, None
         self.gaze_on_target, self.gaze_miss, self.gaze_pitch = False, np.pi, 0.0
+        self.lead, self.lead_dist, self.lead_penalty = lead_settings()
+        assert not (self.gaze and self.lead), "TREX_GAZE and TREX_LEAD are two different head modes; set one"
+        self.lead_point, self.lead_off, self.lead_miss, self.lead_pitch, self.lead_on_line = np.zeros(2), 0.0, 0.0, 0.0, False
         # the head nods at this joint; with gaze on, the head-below-neck check uses its height (see reward)
         self._head_joint = self.model.joint("skull_joint2").id
 
@@ -333,6 +356,11 @@ class TRexEnv:
             self._update_gaze()
             skull = self.data.geom_xpos[self.model.geom("skull").id]
             parts.append(to_path @ (self.gaze_point - skull[:2]))
+        if self.lead:
+            # the point the head sights along, seen from the skull (see lead_line)
+            _, self.lead_point, _ = self.lead_line()
+            skull = self.data.geom_xpos[self.model.geom("skull").id]
+            parts.append(to_path @ (self.lead_point - skull[:2]))
         self.observation = np.concatenate(parts)
 
         return np.nan_to_num(self.observation, 0.0)
@@ -428,6 +456,14 @@ class TRexEnv:
             self.gaze_s = skull_s + GAZE_PAST_END
             self.gaze_point = self.track.point_at(self.gaze_s)
         self._gaze_set_at = self.index
+
+    def lead_line(self):
+        """The sighting line for TREX_LEAD: (start, end, unit direction), from the hips to the
+        trackway's midline lead_dist further along the path."""
+        hips = self.data.geom_xpos[self.model.geom("HIPS").id][:2]
+        end = self.track.point_at(self.track.project(hips)[0] + self.lead_dist)
+        u = end - hips
+        return hips, end, u / (np.linalg.norm(u) + 1e-6)
 
     def gaze_aim(self, skull_pos):
         """Level unit vector from the skull toward the target print: the left-right direction the
@@ -826,6 +862,18 @@ class TRexEnv:
             self.gaze_on_target = self.gaze_miss < GAZE_AIM_TOLERANCE and pitch_err < GAZE_PITCH_LOCK
             head_forward_reward = (85 * max(np.cos(yaw_miss), 0.0)
                                    - GAZE_PITCH_WEIGHT * max(0.0, pitch_err - GAZE_PITCH_BAND))
+        if self.lead:  # point the snout along the sighting line, at the alert head angle (see lead_settings)
+            snout = xmat @ self._snout_local
+            hips, _, u = self.lead_line()
+            yaw_miss = np.arctan2(snout[1], snout[0]) - np.arctan2(u[1], u[0])
+            yaw_miss = np.arctan2(np.sin(yaw_miss), np.cos(yaw_miss))
+            self.lead_miss = abs(yaw_miss)
+            self.lead_pitch = np.arcsin(np.clip(snout[2], -1.0, 1.0))                 # + = snout up
+            pitch_err = abs(np.degrees(self.lead_pitch) - self.head_pitch)
+            head_forward_reward = (85 * max(np.cos(yaw_miss), 0.0)
+                                   - GAZE_PITCH_WEIGHT * max(0.0, pitch_err - GAZE_PITCH_BAND))
+            self.lead_off = (skull_pos[:2] - hips) @ np.array([-u[1], u[0]])          # + = left of the line
+            self.lead_on_line = abs(self.lead_off) < LEAD_LINE_TOLERANCE
 
         # if self.total_env_steps > self.early_training_cutoff:
         hip_xmat = self.data.xmat[self.model.body("torso2").id].reshape(3, 3)
@@ -884,8 +932,10 @@ class TRexEnv:
         # if head_z < neck2_pos[2]:
         #     total_reward += -100
 
-        if abs(skull_off) >.05 and not self.gaze:  # with gaze on, the head may leave the midline to aim
+        if abs(skull_off) >.05 and not (self.gaze or self.lead):  # with gaze/lead on, the head may leave the midline
             total_reward += -40
+        if self.lead and not self.lead_on_line:  # skull off the sighting line instead (see lead_settings)
+            total_reward -= self.lead_penalty
 
         last_hip_s = getattr(self, 'last_hip_s', hip_s)
         forward_delta = hip_s - last_hip_s

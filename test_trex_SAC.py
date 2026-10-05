@@ -19,7 +19,7 @@ from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
     decorate_scene, draw_readouts, clear_trails, update_scene_for, clean_scene,
 )
-from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings
+from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings, lead_settings
 from config import (
     XML_PATH,
     SAVED_MODELS_DIR,
@@ -112,7 +112,9 @@ def get_run_tag():
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
     gaze_on, steps, hold, bonus, pitch = gaze_settings()
     gaze = f"-snout{steps}h{hold}b{bonus:g}d{-pitch:g}" if gaze_on else ""
-    return f"{job_id}-{commit}{trackway}{gaze}"
+    lead_on, dist, penalty = lead_settings()
+    lead = f"-lead{dist:g}p{penalty:g}d{-pitch:g}" if lead_on else ""   # e.g. -lead7p40d12.5
+    return f"{job_id}-{commit}{trackway}{gaze}{lead}"
 
 
 def use_gaze_settings_of(model_path):
@@ -128,6 +130,10 @@ def use_gaze_settings_of(model_path):
                           TREX_GAZE_BONUS=m.group(3))
         if m.group(4):
             os.environ["TREX_HEAD_PITCH"] = str(-float(m.group(4)))
+    m = re.search(r"-lead([\d.]+?)p([\d.]+?)d([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    if m:   # '-lead<distance>p<penalty>d<degrees down>': head-leading runs (see trex_env.lead_settings)
+        os.environ.update(TREX_LEAD="1", TREX_LEAD_DIST=m.group(1), TREX_LEAD_PENALTY=m.group(2),
+                          TREX_HEAD_PITCH=str(-float(m.group(3))))
 
 
 def resolve_features(tokens):
@@ -352,6 +358,18 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
         head_dir = (f"{wrap(snout_yaw):+.1f}deg (target {wrap(look_rad):+.1f}deg at {target})  "
                     f"SNOUT {snout_pitch:+.0f}deg (target {env.head_pitch:+.1f})"
                     f"{'  ON TARGET' if env.gaze_on_target else ''}")
+    if getattr(env, "lead", False):
+        # measured along the snout line (as the reward is): its left-right direction against the
+        # sighting line, how far the skull is off that line, and its tilt against the target angle
+        snout = env.data.xmat[env.model.body("skull").id].reshape(3, 3) @ env._snout_local
+        hips, _, u = env.lead_line()
+        wrap = lambda a: np.degrees(np.arctan2(np.sin(a), np.cos(a)))
+        snout_pitch = np.degrees(np.arcsin(np.clip(snout[2], -1, 1)))
+        off = (skull_pos[:2] - hips) @ np.array([-u[1], u[0]])
+        head_dir = (f"{wrap(np.arctan2(snout[1], snout[0]) - skull_path_heading):+.1f}deg "
+                    f"(line {wrap(np.arctan2(u[1], u[0]) - skull_path_heading):+.1f}deg)  "
+                    f"{100 * abs(off):.0f} cm off line  SNOUT {snout_pitch:+.0f}deg (target {env.head_pitch:+.1f})"
+                    f"{'  ON LINE' if abs(off) < 0.05 else ''}")
     draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
@@ -421,6 +439,9 @@ class TRexGymWrapper(gym.Env):
         if self.env.gaze:  # for GazeLoggingCallback
             info = {**info, "gaze_on_target": bool(self.env.gaze_on_target), "gaze_miss_deg": float(np.degrees(self.env.gaze_miss)),
                     "nose_pitch_deg": float(np.degrees(self.env.gaze_pitch))}
+        if self.env.lead:
+            info = {**info, "head_on_line": bool(self.env.lead_on_line), "head_off_line_cm": 100 * abs(float(self.env.lead_off)),
+                    "head_line_miss_deg": float(np.degrees(self.env.lead_miss)), "nose_pitch_deg": float(np.degrees(self.env.lead_pitch))}
         return obs.astype(np.float32), float(reward), bool(done), bool(done), info
 
     def render(self):
@@ -665,26 +686,30 @@ class ClampSdeLogStd(BaseCallback):
 
 
 class GazeLoggingCallback(BaseCallback):
-    """For head-aiming runs (TREX_GAZE=1): logs, over all training envs and every log_freq steps,
-    the share of steps the nose was on target, i.e. aimed left-right at its print and level
-    (custom/gaze_on_target), the mean left-right angle between the nose and the print
-    (custom/gaze_miss_deg), and the mean nose pitch, + = up (custom/nose_pitch_deg). Logs nothing
-    for other runs."""
+    """For head-aiming (TREX_GAZE=1) and head-leading (TREX_LEAD=1) runs: logs to TensorBoard the
+    mean over all training envs, every log_freq steps, of each head measure the env reports:
+    gaze runs: custom/gaze_on_target (share of steps locked on) and custom/gaze_miss_deg (left-right
+    error to the print); lead runs: custom/head_on_line (share of steps with the skull within 5 cm of
+    the sighting line), custom/head_off_line_cm and custom/head_line_miss_deg (snout's left-right
+    angle to the line); both: custom/nose_pitch_deg (snout angle, + = up). Logs nothing otherwise."""
+    KEYS = ("gaze_on_target", "gaze_miss_deg", "head_on_line", "head_off_line_cm", "head_line_miss_deg", "nose_pitch_deg")
+
     def __init__(self, log_freq=5000, verbose=0):
         super().__init__(verbose)
         self.log_freq = log_freq
-        self.hits, self.miss, self.pitch, self.n = 0, 0.0, 0.0, 0
+        self.sums, self.n = {}, 0
 
     def _on_step(self) -> bool:
         for info in self.locals.get("infos", []):
-            if "gaze_on_target" in info:
-                self.hits += info["gaze_on_target"]; self.miss += info["gaze_miss_deg"]
-                self.pitch += info["nose_pitch_deg"]; self.n += 1
+            if "nose_pitch_deg" in info:
+                for k in self.KEYS:
+                    if k in info:
+                        self.sums[k] = self.sums.get(k, 0.0) + float(info[k])
+                self.n += 1
         if self.n and self.n_calls % self.log_freq == 0:
-            self.logger.record("custom/gaze_on_target", self.hits / self.n)
-            self.logger.record("custom/gaze_miss_deg", self.miss / self.n)
-            self.logger.record("custom/nose_pitch_deg", self.pitch / self.n)
-            self.hits, self.miss, self.pitch, self.n = 0, 0.0, 0.0, 0
+            for k, v in self.sums.items():
+                self.logger.record(f"custom/{k}", v / self.n)
+            self.sums, self.n = {}, 0
         return True
 
 
@@ -816,7 +841,7 @@ def train_trex(resume_path=None):
     else:
         # ---- build & verify the mirror maps from the raw model ----
         raw_env = TRexEnv(XML_PATH)
-        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze)
+        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze or raw_env.lead)   # both add 2 inputs, y last
         obs_perm, obs_sign, _, _ = maps
         sample = raw_env.reset()
         assert np.allclose(sample[obs_perm][obs_perm] * obs_sign * obs_sign, sample), \
