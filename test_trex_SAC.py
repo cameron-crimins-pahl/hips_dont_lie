@@ -114,7 +114,9 @@ def get_run_tag():
     gaze = f"-snout{steps}h{hold}b{bonus:g}d{-pitch:g}" if gaze_on else ""
     lead_on, dist, penalty = lead_settings()
     lead = f"-lead{dist:g}p{penalty:g}d{-pitch:g}" if lead_on else ""   # e.g. -lead7p40d12.5
-    return f"{job_id}-{commit}{trackway}{gaze}{lead}"
+    legs = os.environ.get("TREX_LEG_CONTACT_PENALTY", "0")
+    legs = f"-lc{float(legs):g}" if float(legs) else ""                 # e.g. -lc25: legs-touching penalty 25
+    return f"{job_id}-{commit}{trackway}{gaze}{lead}{legs}"
 
 
 def use_gaze_settings_of(model_path):
@@ -439,6 +441,8 @@ class TRexGymWrapper(gym.Env):
         if self.env.gaze:  # for GazeLoggingCallback
             info = {**info, "gaze_on_target": bool(self.env.gaze_on_target), "gaze_miss_deg": float(np.degrees(self.env.gaze_miss)),
                     "nose_pitch_deg": float(np.degrees(self.env.gaze_pitch))}
+        if self.env.leg_contact_penalty:
+            info = {**info, "legs_touching": bool(self.env.legs_touching)}
         if self.env.lead:
             info = {**info, "head_on_line": bool(self.env.lead_on_line), "head_off_line_cm": 100 * abs(float(self.env.lead_off)),
                     "head_line_miss_deg": float(np.degrees(self.env.lead_miss)), "nose_pitch_deg": float(np.degrees(self.env.lead_pitch))}
@@ -692,7 +696,8 @@ class GazeLoggingCallback(BaseCallback):
     error to the print); lead runs: custom/head_on_line (share of steps with the skull within 5 cm of
     the sighting line), custom/head_off_line_cm and custom/head_line_miss_deg (snout's left-right
     angle to the line); both: custom/nose_pitch_deg (snout angle, + = up). Logs nothing otherwise."""
-    KEYS = ("gaze_on_target", "gaze_miss_deg", "head_on_line", "head_off_line_cm", "head_line_miss_deg", "nose_pitch_deg")
+    KEYS = ("gaze_on_target", "gaze_miss_deg", "head_on_line", "head_off_line_cm", "head_line_miss_deg", "nose_pitch_deg",
+            "legs_touching")   # legs_touching: share of steps the left and right legs touch (TREX_LEG_CONTACT_PENALTY runs)
 
     def __init__(self, log_freq=5000, verbose=0):
         super().__init__(verbose)
@@ -701,7 +706,7 @@ class GazeLoggingCallback(BaseCallback):
 
     def _on_step(self) -> bool:
         for info in self.locals.get("infos", []):
-            if "nose_pitch_deg" in info:
+            if any(k in info for k in self.KEYS):
                 for k in self.KEYS:
                     if k in info:
                         self.sums[k] = self.sums.get(k, 0.0) + float(info[k])

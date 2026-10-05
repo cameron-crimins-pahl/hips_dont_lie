@@ -51,6 +51,12 @@ def gaze_settings():
 # Head leading the path ("lead"), off unless TREX_LEAD=1: see lead_settings() and TRexEnv.lead_line().
 LEAD_LINE_TOLERANCE = 0.05   # m: the skull counts as on the sighting line within this distance of it
 
+# Legs touching each other: TREX_LEG_CONTACT_PENALTY (default 0 = off) is subtracted on every step any part of the
+# left leg (thigh, crus, metatarsus, toes) is in contact with any part of the right leg. On a near in-line trackway
+# the swing foot passes right beside the stance foot, and an inner toe catching on the other foot trips the animal;
+# without this, nothing in the reward discourages it until the fall itself.
+LEG_PARTS = ("femur", "tibia", "metatarsal", "toe_")
+
 
 def lead_settings():
     """Head-leading settings, read from the environment so a job turns them on at submit time.
@@ -187,6 +193,14 @@ class TRexEnv:
         self.gaze_point, self.gaze_s, self.gaze_print, self._gaze_set_at = None, 0.0, -1, None
         self.gaze_on_target, self.gaze_miss, self.gaze_pitch = False, np.pi, 0.0
         self.lead, self.lead_dist, self.lead_penalty = lead_settings()
+        self.leg_contact_penalty = float(os.environ.get("TREX_LEG_CONTACT_PENALTY", 0.0))
+        side = lambda name: "L" if name.endswith("L") or "_L" in name else ("R" if name.endswith("R") or "_R" in name else None)
+        self._leg_side = np.zeros(self.model.ngeom, dtype=int)     # 1 = left leg, 2 = right leg, 0 = neither
+        for gid in range(self.model.ngeom):
+            body = self.model.body(self.model.geom_bodyid[gid]).name
+            if body.startswith(LEG_PARTS) and side(body):
+                self._leg_side[gid] = 1 if side(body) == "L" else 2
+        self.legs_touching = False
         assert not (self.gaze and self.lead), "TREX_GAZE and TREX_LEAD are two different head modes; set one"
         self.lead_point, self.lead_off, self.lead_miss, self.lead_pitch, self.lead_on_line = np.zeros(2), 0.0, 0.0, 0.0, False
         # the head nods at this joint; with gaze on, the head-below-neck check uses its height (see reward)
@@ -936,6 +950,12 @@ class TRexEnv:
             total_reward += -40
         if self.lead and not self.lead_on_line:  # skull off the sighting line instead (see lead_settings)
             total_reward -= self.lead_penalty
+        if self.leg_contact_penalty:  # left and right legs touching each other (see LEG_PARTS)
+            con = self.data.contact[:self.data.ncon]
+            s1, s2 = self._leg_side[con.geom1], self._leg_side[con.geom2]
+            self.legs_touching = bool(np.any((s1 > 0) & (s2 > 0) & (s1 != s2)))
+            if self.legs_touching:
+                total_reward -= self.leg_contact_penalty
 
         last_hip_s = getattr(self, 'last_hip_s', hip_s)
         forward_delta = hip_s - last_hip_s
