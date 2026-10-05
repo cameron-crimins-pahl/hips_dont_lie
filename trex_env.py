@@ -943,8 +943,8 @@ class TRexEnv:
         # With gaze on, where the nose must stay level, the joint's height is checked instead, so only a
         # drooping neck counts.
         head_z = self.data.xanchor[self._head_joint][2] if self.gaze else skull_pos[2]
-        # if head_z < neck2_pos[2]:
-        #     total_reward += -100
+        if head_z < neck2_pos[2]:
+            total_reward += -55
 
         if abs(skull_off) >.05 and not (self.gaze or self.lead):  # with gaze/lead on, the head may leave the midline
             total_reward += -40
