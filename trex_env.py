@@ -69,9 +69,13 @@ def lead_settings():
     left-right angle between the snout line and the sighting line, less GAZE_PITCH_WEIGHT per degree
     the snout is tipped more than GAZE_PITCH_BAND from TREX_HEAD_PITCH (default -12.5, see
     gaze_settings). The policy is told where the point ahead is (2 extra observations).
-    Returns (on, distance, penalty)."""
+    TREX_LEAD_MIDLINE=1 holds the head to the trackway midline itself instead of the sighting line:
+    the skull must stay within LEAD_LINE_TOLERANCE of the midline where it is, and the snout is
+    rewarded for pointing along the midline there (the policy is still told where the point ahead is).
+    Returns (on, distance, penalty, midline)."""
     on = os.environ.get("TREX_LEAD", "0") == "1"
-    return on, float(os.environ.get("TREX_LEAD_DIST", 7.0)), float(os.environ.get("TREX_LEAD_PENALTY", 40.0))
+    return (on, float(os.environ.get("TREX_LEAD_DIST", 7.0)), float(os.environ.get("TREX_LEAD_PENALTY", 40.0)),
+            on and os.environ.get("TREX_LEAD_MIDLINE", "0") == "1")
 
 
 def uses_position_control(model):
@@ -192,7 +196,7 @@ class TRexEnv:
         self.print_s = self.track.project(prints)[0]  # arc length of each footprint along the trackway
         self.gaze_point, self.gaze_s, self.gaze_print, self._gaze_set_at = None, 0.0, -1, None
         self.gaze_on_target, self.gaze_miss, self.gaze_pitch = False, np.pi, 0.0
-        self.lead, self.lead_dist, self.lead_penalty = lead_settings()
+        self.lead, self.lead_dist, self.lead_penalty, self.lead_midline = lead_settings()
         self.leg_contact_penalty = float(os.environ.get("TREX_LEG_CONTACT_PENALTY", 0.0))
         side = lambda name: "L" if name.endswith("L") or "_L" in name else ("R" if name.endswith("R") or "_R" in name else None)
         self._leg_side = np.zeros(self.model.ngeom, dtype=int)     # 1 = left leg, 2 = right leg, 0 = neither
@@ -470,6 +474,16 @@ class TRexEnv:
             self.gaze_s = skull_s + GAZE_PAST_END
             self.gaze_point = self.track.point_at(self.gaze_s)
         self._gaze_set_at = self.index
+
+    def lead_reference(self, skull_pos):
+        """What the head is held to in TREX_LEAD mode: (sideways offset of the skull, + = left; unit
+        direction the snout should point). The sighting line by default; with TREX_LEAD_MIDLINE, the
+        trackway midline where the skull is."""
+        if self.lead_midline:
+            _, h, off = self.track.project(skull_pos)
+            return off, np.array([np.cos(h), np.sin(h)])
+        hips, _, u = self.lead_line()
+        return (skull_pos[:2] - hips) @ np.array([-u[1], u[0]]), u
 
     def lead_line(self):
         """The sighting line for TREX_LEAD: (start, end, unit direction), from the hips to the
@@ -876,9 +890,9 @@ class TRexEnv:
             self.gaze_on_target = self.gaze_miss < GAZE_AIM_TOLERANCE and pitch_err < GAZE_PITCH_LOCK
             head_forward_reward = (85 * max(np.cos(yaw_miss), 0.0)
                                    - GAZE_PITCH_WEIGHT * max(0.0, pitch_err - GAZE_PITCH_BAND))
-        if self.lead:  # point the snout along the sighting line, at the alert head angle (see lead_settings)
+        if self.lead:  # point the snout along the sighting line (or midline), at the alert head angle (see lead_settings)
             snout = xmat @ self._snout_local
-            hips, _, u = self.lead_line()
+            self.lead_off, u = self.lead_reference(skull_pos)
             yaw_miss = np.arctan2(snout[1], snout[0]) - np.arctan2(u[1], u[0])
             yaw_miss = np.arctan2(np.sin(yaw_miss), np.cos(yaw_miss))
             self.lead_miss = abs(yaw_miss)
@@ -886,7 +900,6 @@ class TRexEnv:
             pitch_err = abs(np.degrees(self.lead_pitch) - self.head_pitch)
             head_forward_reward = (85 * max(np.cos(yaw_miss), 0.0)
                                    - GAZE_PITCH_WEIGHT * max(0.0, pitch_err - GAZE_PITCH_BAND))
-            self.lead_off = (skull_pos[:2] - hips) @ np.array([-u[1], u[0]])          # + = left of the line
             self.lead_on_line = abs(self.lead_off) < LEAD_LINE_TOLERANCE
 
         # if self.total_env_steps > self.early_training_cutoff:

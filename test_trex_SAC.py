@@ -112,8 +112,8 @@ def get_run_tag():
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
     gaze_on, steps, hold, bonus, pitch = gaze_settings()
     gaze = f"-snout{steps}h{hold}b{bonus:g}d{-pitch:g}" if gaze_on else ""
-    lead_on, dist, penalty = lead_settings()
-    lead = f"-lead{dist:g}p{penalty:g}d{-pitch:g}" if lead_on else ""   # e.g. -lead7p40d12.5
+    lead_on, dist, penalty, midline = lead_settings()
+    lead = f"-lead{dist:g}p{penalty:g}d{-pitch:g}{'mid' if midline else ''}" if lead_on else ""   # e.g. -lead7p40d12.5mid
     legs = os.environ.get("TREX_LEG_CONTACT_PENALTY", "0")
     legs = f"-lc{float(legs):g}" if float(legs) else ""                 # e.g. -lc25: legs-touching penalty 25
     return f"{job_id}-{commit}{trackway}{gaze}{lead}{legs}"
@@ -132,10 +132,10 @@ def use_gaze_settings_of(model_path):
                           TREX_GAZE_BONUS=m.group(3))
         if m.group(4):
             os.environ["TREX_HEAD_PITCH"] = str(-float(m.group(4)))
-    m = re.search(r"-lead([\d.]+?)p([\d.]+?)d([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    m = re.search(r"-lead([\d.]+?)p([\d.]+?)d([\d.]+?)(mid)?(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:   # '-lead<distance>p<penalty>d<degrees down>': head-leading runs (see trex_env.lead_settings)
         os.environ.update(TREX_LEAD="1", TREX_LEAD_DIST=m.group(1), TREX_LEAD_PENALTY=m.group(2),
-                          TREX_HEAD_PITCH=str(-float(m.group(3))))
+                          TREX_HEAD_PITCH=str(-float(m.group(3))), TREX_LEAD_MIDLINE="1" if m.group(4) else "0")
 
 
 def resolve_features(tokens):
@@ -364,10 +364,9 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
         # measured along the snout line (as the reward is): its left-right direction against the
         # sighting line, how far the skull is off that line, and its tilt against the target angle
         snout = env.data.xmat[env.model.body("skull").id].reshape(3, 3) @ env._snout_local
-        hips, _, u = env.lead_line()
+        off, u = env.lead_reference(skull_pos)
         wrap = lambda a: np.degrees(np.arctan2(np.sin(a), np.cos(a)))
         snout_pitch = np.degrees(np.arcsin(np.clip(snout[2], -1, 1)))
-        off = (skull_pos[:2] - hips) @ np.array([-u[1], u[0]])
         head_dir = (f"{wrap(np.arctan2(snout[1], snout[0]) - skull_path_heading):+.1f}deg "
                     f"(line {wrap(np.arctan2(u[1], u[0]) - skull_path_heading):+.1f}deg)  "
                     f"{100 * abs(off):.0f} cm off line  SNOUT {snout_pitch:+.0f}deg (target {env.head_pitch:+.1f})"
