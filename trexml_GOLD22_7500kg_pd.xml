@@ -148,26 +148,26 @@
             </body>
             <body name="neck3">
       <inertial pos="2.07744 0.00116303 3.46428" quat="0.517247 0.48111 0.500713 0.500276" mass="84.346" diaginertia="1.78968 1.58556 0.312801"/>   <!-- 7500 kg mass set: Hutchinson et al. 2007 Table 3 -->
-              <joint name="neck3_joint1" pos="1.7 0 3.445" axis="0 0 1" range="-.25 .25"/>
+              <joint name="neck3_joint1" pos="1.7 0 3.445" axis="0 0 1" range="-.15 .15"/>
               <joint name="neck3_joint2" pos="1.7 0 3.445" axis="0 1 0" range="-.75 .1"/>
               <geom name="neck3" type="mesh" friction="1.9 0.4 0.15" mesh="neck3"/>
               <!-- <site name="neck3_site" pos="1.7 0 3.445" size="0.1"/> -->
               <body name="neck2">
       <inertial pos="2.6128 0.000740109 3.67759" quat="0.648662 0.292648 0.299689 0.635438" mass="83.725" diaginertia="1.77106 1.58747 0.291393"/>   <!-- 7500 kg mass set: Hutchinson et al. 2007 Table 3 -->
-                <joint name="neck2_joint1" pos="2.39 0 3.445" axis="0 0 1" range="-.25 .25"/>
+                <joint name="neck2_joint1" pos="2.39 0 3.445" axis="0 0 1" range="-.15 .15"/>
                 <joint name="neck2_joint2" pos="2.39 0 3.445" axis="0 1 0" range="-.75 0.75"/>
                 <geom name="neck2" type="mesh" friction="1.9 0.4 0.15" mesh="neck2"/>
                 <!-- <site name="neck2_site" pos="2.39 0 3.445" size="0.1"/> -->
                 <body name="neck1">
       <inertial pos="3.12442 0.00053139 3.83768" quat="0.342986 0.610581 0.634262 0.327511" mass="58.952" diaginertia="0.799006 0.732917 0.148421"/>   <!-- 7500 kg mass set: Hutchinson et al. 2007 Table 3 -->
-                  <joint name="neck1_joint1" pos="2.9 0 3.83" axis="0 0 1" range="-.25 .25"/>
+                  <joint name="neck1_joint1" pos="2.9 0 3.83" axis="0 0 1" range="-.15 .15"/>
                   <joint name="neck1_joint2" pos="2.9 0 3.83" axis="0 1 0" range="-.75 0.325"/>
                   <!-- <geom name="neck1_joint3" size="0.05" pos="2.9 0 3.83" mass="5"/> -->
                   <geom type="mesh" friction="1.9 0.4 0.15" mesh="neck1"/>
                   <!-- <site name="neck1_site" pos="2.9 0 3.83" size="0.01"/> -->
                   <body name="skull">
       <inertial pos="3.85816 -0.0463594 3.50079" quat="0.367618 0.60775 0.607806 0.355061" mass="477.435" diaginertia="74.4867 67.1073 36.653"/>   <!-- 7500 kg mass set: Hutchinson et al. 2007 Table 3 -->
-                    <joint name="skull_joint1" pos="3.334 0 3.69" axis="0 0 1" range="-.25 .25"/>
+                    <joint name="skull_joint1" pos="3.334 0 3.69" axis="0 0 1" range="-.15 .15"/>
                     <joint name="skull_joint2" pos="3.334 0 3.69" axis="0 1 0" range="-.25 .625"/>
                     <geom name="skull" type="mesh" friction="1.9 0.4 0.15" mesh="skull" mass="100"/>
                     <!-- <site name="skull_site" pos="3.334 0 3.69" size="0.01"/> -->
