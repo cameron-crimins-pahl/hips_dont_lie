@@ -154,13 +154,13 @@
               <!-- <site name="neck3_site" pos="1.7 0 3.445" size="0.1"/> -->
               <body name="neck2">
       <inertial pos="2.6128 0.000740109 3.67759" quat="0.648662 0.292648 0.299689 0.635438" mass="83.725" diaginertia="1.77106 1.58747 0.291393"/>   <!-- 7500 kg mass set: Hutchinson et al. 2007 Table 3 -->
-                <joint name="neck2_joint1" pos="2.39 0 3.445" axis="0 0 1" range="-.15 .15"/>
+                <joint name="neck2_joint1" pos="2.39 0 3.445" axis="0 0 1" range="-.15 0.15"/>
                 <joint name="neck2_joint2" pos="2.39 0 3.445" axis="0 1 0" range="-.75 0.75"/>
                 <geom name="neck2" type="mesh" friction="1.9 0.4 0.15" mesh="neck2"/>
                 <!-- <site name="neck2_site" pos="2.39 0 3.445" size="0.1"/> -->
                 <body name="neck1">
       <inertial pos="3.12442 0.00053139 3.83768" quat="0.342986 0.610581 0.634262 0.327511" mass="58.952" diaginertia="0.799006 0.732917 0.148421"/>   <!-- 7500 kg mass set: Hutchinson et al. 2007 Table 3 -->
-                  <joint name="neck1_joint1" pos="2.9 0 3.83" axis="0 0 1" range="-.15 .15"/>
+                  <joint name="neck1_joint1" pos="2.9 0 3.83" axis="0 0 1" range="-.15 0.15"/>
                   <joint name="neck1_joint2" pos="2.9 0 3.83" axis="0 1 0" range="-.75 0.325"/>
                   <!-- <geom name="neck1_joint3" size="0.05" pos="2.9 0 3.83" mass="5"/> -->
                   <geom type="mesh" friction="1.9 0.4 0.15" mesh="neck1"/>
@@ -320,13 +320,13 @@
    <position name="torso2_joint2" joint="torso2_joint2" kp="205049" kv="77637.6" ctrlrange="-0.5 0" forcerange="-51262.2 51262.2"/>
    <position name="torso1_joint1" joint="torso1_joint1" kp="247430" kv="64521.4" ctrlrange="-0.1 0.1" forcerange="-24743 24743"/>
    <position name="torso1_joint2" joint="torso1_joint2" kp="172517" kv="55452.8" ctrlrange="-0.4 0" forcerange="-34503.5 34503.5"/>
-   <position name="neck3_joint1" joint="neck3_joint1" kp="82473.3" kv="28657.8" ctrlrange="-0.25 0.25" forcerange="-12371 12371"/>
+   <position name="neck3_joint1" joint="neck3_joint1" kp="82473.3" kv="28657.8" ctrlrange="-0.15 0.15" forcerange="-12371 12371"/>
    <position name="neck3_joint2" joint="neck3_joint2" kp="79958.9" kv="28384.8" ctrlrange="-0.75 0.1" forcerange="-23987.7 23987.7"/>
-   <position name="neck2_joint1" joint="neck2_joint1" kp="82473.3" kv="19289.2" ctrlrange="-0.25 0.25" forcerange="-12371 12371"/>
+   <position name="neck2_joint1" joint="neck2_joint1" kp="82473.3" kv="19289.2" ctrlrange="-0.15 0.15" forcerange="-12371 12371"/>
    <position name="neck2_joint2" joint="neck2_joint2" kp="49893.7" kv="15197.1" ctrlrange="-0.75 0.75" forcerange="-14968.1 14968.1"/>
-   <position name="neck1_joint1" joint="neck1_joint1" kp="82473.3" kv="12882.2" ctrlrange="-0.25 0.25" forcerange="-12371 12371"/>
+   <position name="neck1_joint1" joint="neck1_joint1" kp="82473.3" kv="12882.2" ctrlrange="-0.15 0.15" forcerange="-12371 12371"/>
    <position name="neck1_joint2" joint="neck1_joint2" kp="41236.7" kv="9682.09" ctrlrange="-0.75 0.325" forcerange="-12371 12371"/>
-   <position name="skull_joint1" joint="skull_joint1" kp="82473.3" kv="7966.31" ctrlrange="-0.25 0.25" forcerange="-12371 12371"/>
+   <position name="skull_joint1" joint="skull_joint1" kp="82473.3" kv="7966.31" ctrlrange="-0.15 0.15" forcerange="-12371 12371"/>
    <position name="skull_joint2" joint="skull_joint2" kp="41236.7" kv="6061.53" ctrlrange="-0.25 0.625" forcerange="-12371 12371"/>
    <position name="tail1_joint1" joint="tail1_joint1" kp="175954" kv="84842" ctrlrange="-0.36 0.36" forcerange="-52786.3 52786.3"/>
    <position name="tail1_joint2" joint="tail1_joint2" kp="41236.7" kv="41008" ctrlrange="-0.5 0.5" forcerange="-12371 12371"/>
