@@ -19,7 +19,7 @@ from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
     decorate_scene, draw_readouts, clear_trails, update_scene_for, clean_scene,
 )
-from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings
+from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings, head_settings
 from config import (
     XML_PATH,
     SAVED_MODELS_DIR,
@@ -100,7 +100,7 @@ def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
     and e.g. '-face8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
-    bonus 40)."""
+    bonus 40) or '-head4a40s8' for steady-head runs (target 4 m ahead, aim 40, steadiness 8)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -112,18 +112,25 @@ def get_run_tag():
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
     gaze_on, steps, hold, bonus = gaze_settings()
     gaze = f"-face{steps}h{hold}b{bonus:g}" if gaze_on else ""
-    return f"{job_id}-{commit}{trackway}{gaze}"
+    head_on, ahead, aim, steady = head_settings()
+    head = f"-head{ahead:g}a{aim:g}s{steady:g}" if head_on else ""
+    return f"{job_id}-{commit}{trackway}{gaze}{head}"
 
 
 def use_gaze_settings_of(model_path):
     """Set the head-orientation environment variables a checkpoint was trained with, read from its
     '-face<steps>h<hold>b<bonus>' tag (or '-lock...' / '-look...' / '-aim...', earlier versions whose
     observations are the same), so videos and figures rebuild the same environment. Call this before
-    any env is created. Checkpoints without the tag leave the environment as it is."""
+    any env is created. Checkpoints without the tag leave the environment as it is. Steady-head
+    runs' '-head<ahead>a<aim>s<steady>' tags are read the same way."""
     m = re.search(r"-(?:face|lock|look|aim)(\d+)h(\d+)b([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:
         os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2),
                           TREX_GAZE_BONUS=m.group(3))
+    m = re.search(r"-head([\d.]+)a([\d.]+)s([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    if m:
+        os.environ.update(TREX_HEAD="1", TREX_HEAD_AHEAD=m.group(1), TREX_HEAD_AIM=m.group(2),
+                          TREX_HEAD_STEADY=m.group(3))
 
 
 def resolve_features(tokens):
@@ -251,7 +258,7 @@ def build_mirror_maps(model, gaze=False):
     act_sign = np.array([1.0] + list(sign), dtype=np.float32)
     if uses_position_control(model):                                # previous action
         perm += list(b + act_perm); sgn += list(act_sign);   b += len(act_perm)
-    if gaze:                                                        # skull -> target print: -y
+    if gaze:                                                        # skull -> target print/point: -y
         perm += [b, b + 1];              sgn += [1, -1];      b += 2
     obs_perm = np.array(perm)
     obs_sign = np.array(sgn, dtype=np.float32)
@@ -344,6 +351,13 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
         nose_pitch = np.degrees(np.arcsin(np.clip(skull_forward[2], -1, 1)))
         head_dir += (f" (target {look_deg:+.1f}deg at {target})  PITCH {nose_pitch:+.0f}deg (target level)"
                      f"{'  ON TARGET' if env.gaze_on_target else ''}")
+    if getattr(env, "head", False):
+        # where the look-ahead point is, on the same scale, and how fast the head is turning
+        look = env.head_look_point(skull_pos) - skull_pos[:2]
+        look_rad = np.arctan2(look[1], look[0]) - skull_path_heading
+        look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
+        head_dir += (f" (target {look_deg:+.1f}deg, {env.head_ahead:g} m ahead)"
+                     f"  WOBBLE {np.degrees(env.head_wobble):.0f}deg/s")
     draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)
     draw_row("CURR FOOT", f"{env.foot} ({env.dist_to_footprint:.2f}m)", 4)
@@ -413,7 +427,16 @@ class TRexGymWrapper(gym.Env):
         if self.env.gaze:  # for GazeLoggingCallback
             info = {**info, "gaze_on_target": bool(self.env.gaze_on_target), "gaze_miss_deg": float(np.degrees(self.env.gaze_miss)),
                     "nose_pitch_deg": float(np.degrees(self.env.gaze_pitch))}
+        if self.env.head:  # for HeadLoggingCallback
+            info = {**info, "head_miss_deg": float(np.degrees(self.env.head_miss)),
+                    "head_wobble_dps": float(np.degrees(self.env.head_wobble)),
+                    "nose_pitch_deg": float(np.degrees(self.env.head_pitch)), "head_ramp": self.env.head_ramp()}
         return obs.astype(np.float32), float(reward), bool(done), bool(done), info
+
+    def set_training_step(self, n):
+        """Callable via VecEnv.env_method: the run's total step count, which phases in the
+        TREX_HEAD terms (trex_env.HEAD_RAMP)."""
+        self.env.training_step = n
 
     def render(self):
         if self.render_mode == "rgb_array":
@@ -680,6 +703,37 @@ class GazeLoggingCallback(BaseCallback):
         return True
 
 
+class HeadLoggingCallback(BaseCallback):
+    """For steady-head runs (TREX_HEAD=1): tells every training env the run's step count, which
+    phases the head terms in (trex_env.HEAD_RAMP; a resumed run carries on where it was), and logs, over all
+    training envs and every log_freq steps, the mean left-right angle between the nose and the
+    look-ahead point (custom/head_miss_deg), the RMS head turning rate (custom/head_wobble_dps),
+    the mean nose pitch, + = up (custom/nose_pitch_deg), and the phase-in weight (custom/head_ramp).
+    Logs nothing for other runs."""
+    def __init__(self, log_freq=5000, verbose=0):
+        super().__init__(verbose)
+        self.log_freq = log_freq
+        self.miss, self.wobble2, self.pitch, self.ramp, self.n = 0.0, 0.0, 0.0, 0.0, 0
+
+    def _on_training_start(self) -> None:
+        self.training_env.env_method("set_training_step", self.num_timesteps)
+
+    def _on_step(self) -> bool:
+        if self.n_calls % 250 == 0:
+            self.training_env.env_method("set_training_step", self.num_timesteps)
+        for info in self.locals.get("infos", []):
+            if "head_miss_deg" in info:
+                self.miss += info["head_miss_deg"]; self.wobble2 += info["head_wobble_dps"] ** 2
+                self.pitch += info["nose_pitch_deg"]; self.ramp += info["head_ramp"]; self.n += 1
+        if self.n and self.n_calls % self.log_freq == 0:
+            self.logger.record("custom/head_miss_deg", self.miss / self.n)
+            self.logger.record("custom/head_wobble_dps", (self.wobble2 / self.n) ** 0.5)
+            self.logger.record("custom/nose_pitch_deg", self.pitch / self.n)
+            self.logger.record("custom/head_ramp", self.ramp / self.n)
+            self.miss, self.wobble2, self.pitch, self.ramp, self.n = 0.0, 0.0, 0.0, 0.0, 0
+        return True
+
+
 class HipYawLoggingCallback(BaseCallback):
     """Logs hip yaw (degrees, relative to the trackway direction) to TensorBoard every log_freq
     steps, so pelvic rotation drift shows up as an ordinary scalar trend
@@ -808,7 +862,7 @@ def train_trex(resume_path=None):
     else:
         # ---- build & verify the mirror maps from the raw model ----
         raw_env = TRexEnv(XML_PATH)
-        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze)
+        maps = build_mirror_maps(raw_env.model, gaze=raw_env.gaze or raw_env.head)
         obs_perm, obs_sign, _, _ = maps
         sample = raw_env.reset()
         assert np.allclose(sample[obs_perm][obs_perm] * obs_sign * obs_sign, sample), \
@@ -847,6 +901,8 @@ def train_trex(resume_path=None):
         HipYawLoggingCallback(log_freq=5000, verbose=1),
 
         GazeLoggingCallback(log_freq=5000),
+
+        HeadLoggingCallback(log_freq=5000),
 
         ClampSdeLogStd(),
         
@@ -888,6 +944,8 @@ if __name__ == "__main__":
     # Head orientation on a policy that already walks: a new run warm-started from its weights,
     #   sbatch --export=ALL,TREX_GAZE=1,TREX_WARMSTART=best_models/sac-193040-c15dd99-57M train.sh
     # (TREX_GAZE_STEPS / TREX_GAZE_HOLD change which print it aims at and for how long; see trex_env.py)
+    # Steady head pointed at the trackway ahead, phased in once it walks (see head_settings in trex_env.py):
+    #   sbatch --job-name=head-scratch --export=ALL,TREX_HEAD=1 train.sh
     train_trex(resume_path=os.environ.get("TREX_RESUME") or None)
 
     # After training, generate result videos with the CLI (feature toggles + zip selection):
