@@ -41,21 +41,33 @@ def track_heading(track, s):
 # Virtual cameras that travel beside the animal along the trackway: camera name -> geom it keeps level with.
 FOLLOW_CAMERAS = {"follow_hips": "HIPS", "follow_head": "skull"}
 
+# Virtual camera that travels ahead of the animal, looking back down the trackway at its face.
+FRONT_CAMERAS = {"follow_front": "HIPS"}
 
-def follow_camera(env, target_geom, distance=12.0, elevation=-8.0, height=2.2):
+
+def follow_camera(env, target_geom, distance=12.0, elevation=-8.0, height=2.2, turn=90.0):
     """Free camera beside the trackway, level with `target_geom`'s position along the path and
     looking at the path from the animal's right, square to the direction of travel. The view
     turns with the trackway, so the animal is seen from the same side and at the same size
-    round the bends; frames taken anywhere along the path are directly comparable."""
+    round the bends; frames taken anywhere along the path are directly comparable.
+    `turn` is the view direction relative to the direction of travel, in degrees anticlockwise:
+    90 looks across from the animal's right, 180 looks back at it from straight ahead."""
     s = env.track.project(env.data.geom_xpos[env.model.geom(target_geom).id])[0]
     x, y = track_point(env.track, s)
     cam = mujoco.MjvCamera()
     cam.type = mujoco.mjtCamera.mjCAMERA_FREE
     cam.lookat[:] = (x, y, height)
     cam.distance = distance
-    cam.azimuth = np.degrees(track_heading(env.track, s)) + 90.0   # view direction = left of travel
+    cam.azimuth = np.degrees(track_heading(env.track, s)) + turn
     cam.elevation = elevation
     return cam
+
+
+def front_camera(env, target_geom, distance=14.0, elevation=-5.0, height=3.0):
+    """follow_camera turned to face the animal: it rides ahead of `target_geom` on the tangent to
+    the trackway and looks straight back along it, so the animal walks head-on toward the viewer
+    round the bends. Shows left/right foot placement about the midline and where the head points."""
+    return follow_camera(env, target_geom, distance=distance, elevation=elevation, height=height, turn=180.0)
 
 
 # Fixed map-style camera straight above the whole trackway.
@@ -91,6 +103,8 @@ def update_scene_for(renderer, env, camera, follow_distance=12.0):
     """renderer.update_scene for a model camera name or one of the virtual cameras above."""
     if camera in FOLLOW_CAMERAS:
         renderer.update_scene(env.data, camera=follow_camera(env, FOLLOW_CAMERAS[camera], distance=follow_distance))
+    elif camera in FRONT_CAMERAS:
+        renderer.update_scene(env.data, camera=front_camera(env, FRONT_CAMERAS[camera]))
     elif camera in OVERHEAD_CAMERAS:
         cam, span = top_down_camera(env, renderer.width / renderer.height)
         g = env.model.vis.global_

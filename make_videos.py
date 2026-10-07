@@ -71,7 +71,8 @@ def build_parser():
                    help="comma list, or 'none' for no videos (default: fixed_track,follow_hips,front,top_down). "
                         "Model cameras: diagonal, diag_front, front, top, foot, fixed_track, "
                         "fixed_track_middle, track, follow_close. Travelling cameras that stay beside "
-                        "the animal along the trackway, seen from its right: follow_hips, follow_head. Fixed "
+                        "the animal along the trackway, seen from its right: follow_hips, follow_head. "
+                        "Travelling camera ahead of the animal, looking back at its face: follow_front. Fixed "
                         "map-style view straight down on the whole trackway: top_down")
     p.add_argument("--features", default="all",
                    help="comma list of overlays, or all/none/gait (default: all = everything except "
