@@ -100,7 +100,8 @@ def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
     and e.g. '-face8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
-    bonus 40) or '-head4a40s8' for steady-head runs (target 4 m ahead, aim 40, steadiness 8)."""
+    bonus 40) or '-head4a40s8' for steady-head runs (target 4 m ahead, aim 40, steadiness 8;
+    '-headp4a80s8' when the head locks onto the print 4 ahead)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -112,8 +113,9 @@ def get_run_tag():
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
     gaze_on, steps, hold, bonus = gaze_settings()
     gaze = f"-face{steps}h{hold}b{bonus:g}" if gaze_on else ""
-    head_on, ahead, aim, steady = head_settings()
-    head = f"-head{ahead:g}a{aim:g}s{steady:g}" if head_on else ""
+    head_on, ahead, aim, steady, prints = head_settings()
+    target = f"p{prints}" if prints else f"{ahead:g}"
+    head = f"-head{target}a{aim:g}s{steady:g}" if head_on else ""
     return f"{job_id}-{commit}{trackway}{gaze}{head}"
 
 
@@ -122,15 +124,16 @@ def use_gaze_settings_of(model_path):
     '-face<steps>h<hold>b<bonus>' tag (or '-lock...' / '-look...' / '-aim...', earlier versions whose
     observations are the same), so videos and figures rebuild the same environment. Call this before
     any env is created. Checkpoints without the tag leave the environment as it is. Steady-head
-    runs' '-head<ahead>a<aim>s<steady>' tags are read the same way."""
+    runs' '-head<ahead>a<aim>s<steady>' and '-headp<prints>a<aim>s<steady>' tags are read the same way."""
     m = re.search(r"-(?:face|lock|look|aim)(\d+)h(\d+)b([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:
         os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2),
                           TREX_GAZE_BONUS=m.group(3))
-    m = re.search(r"-head([\d.]+)a([\d.]+)s([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    m = re.search(r"-head(p?)([\d.]+)a([\d.]+)s([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:
-        os.environ.update(TREX_HEAD="1", TREX_HEAD_AHEAD=m.group(1), TREX_HEAD_AIM=m.group(2),
-                          TREX_HEAD_STEADY=m.group(3))
+        os.environ.update(TREX_HEAD="1", TREX_HEAD_AIM=m.group(3), TREX_HEAD_STEADY=m.group(4))
+        os.environ.update({"TREX_HEAD_PRINT": m.group(2)} if m.group(1) else
+                          {"TREX_HEAD_AHEAD": m.group(2), "TREX_HEAD_PRINT": "0"})
 
 
 def resolve_features(tokens):
@@ -356,7 +359,9 @@ def add_height_overlay(frame, env, camera=None, playback_speed=None):
         look = env.head_look_point(skull_pos) - skull_pos[:2]
         look_rad = np.arctan2(look[1], look[0]) - skull_path_heading
         look_deg = np.degrees(np.arctan2(np.sin(look_rad), np.cos(look_rad)))
-        head_dir += (f" (target {look_deg:+.1f}deg, {env.head_ahead:g} m ahead)"
+        where = (f"at print {env.gaze_print + 1}" if env.gaze_print >= 0 else "path") if env.head_prints \
+            else f"{env.head_ahead:g} m ahead"
+        head_dir += (f" (target {look_deg:+.1f}deg, {where})"
                      f"  WOBBLE {np.degrees(env.head_wobble):.0f}deg/s")
     draw_row("HEAD DIR", head_dir, 2)
     draw_row("TARGET", env.steppe, 3)

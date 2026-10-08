@@ -24,6 +24,7 @@ GAZE_PAST_END = 6.0   # m ahead of the skull to look once no print is left ahead
 HEAD_AIM_WIDTH = np.radians(10.0)   # aim bonus falls to 1/e this far left-right of the look-ahead point
 HEAD_WOBBLE_CAP = 8.0               # rad^2/s^2: cap on the squared head turning rate (a fall whips the head)
 HEAD_RAMP = (8_000_000, 16_000_000) # training steps (all workers) over which the head terms phase in
+HEAD_REACH_SHARE = 0.85             # print lock: aim no further from the trunk than this share of the neck's yaw range
 
 
 def gaze_settings():
@@ -63,10 +64,17 @@ def head_settings():
     reward is unchanged, including the -40 for the skull more than 5 cm off the midline.
     These head terms phase in linearly over HEAD_RAMP training steps, so the policy learns to walk
     on exactly the usual reward first; evaluation and videos always use them in full.
-    Returns (on, ahead, aim, steady)."""
+    TREX_HEAD_PRINT=N (default 0 = off) locks the head onto a footprint instead: the print N
+    ahead of the one the foot last landed on (4: foot on print 1 -> print 5), held until the next
+    footfall and then moved on one print (see _update_gaze). The policy is told where that print is.
+    The aim is limited to what the neck can reach: no more than HEAD_REACH_SHARE of its yaw range
+    either side of the trunk (torso1), so in tight bends the head is rewarded for turning as far
+    toward the print as it can. The turning-rate cost uses the head's left-right angle to the path
+    rather than to the print, so the jump to the next print at each footfall costs nothing.
+    Returns (on, ahead, aim, steady, prints)."""
     on = os.environ.get("TREX_HEAD", "0") == "1"
     return (on, float(os.environ.get("TREX_HEAD_AHEAD", 4)), float(os.environ.get("TREX_HEAD_AIM", 40)),
-            float(os.environ.get("TREX_HEAD_STEADY", 8)))
+            float(os.environ.get("TREX_HEAD_STEADY", 8)), int(os.environ.get("TREX_HEAD_PRINT", 0)))
 
 
 def uses_position_control(model):
@@ -187,8 +195,12 @@ class TRexEnv:
         self.print_s = self.track.project(prints)[0]  # arc length of each footprint along the trackway
         self.gaze_point, self.gaze_s, self.gaze_print, self._gaze_set_at = None, 0.0, -1, None
         self.gaze_on_target, self.gaze_miss, self.gaze_pitch = False, np.pi, 0.0
-        self.head, self.head_ahead, self.head_aim, self.head_steady = head_settings()
+        self.head, self.head_ahead, self.head_aim, self.head_steady, self.head_prints = head_settings()
         assert not (self.gaze and self.head), "set TREX_GAZE or TREX_HEAD, not both"
+        if self.head and self.head_prints:  # print lock: the gaze target machinery, one footfall per target
+            self.gaze_steps, self.gaze_hold = self.head_prints, 1
+        neck_yaw = [self.model.joint(j).id for j in ("neck3_joint1", "neck2_joint1", "neck1_joint1", "skull_joint1")]
+        self.head_reach = HEAD_REACH_SHARE * float(np.abs(self.model.jnt_range[neck_yaw]).min(axis=1).sum())
         self.training_step = None  # set by the training callback (HEAD_RAMP); None = not training
         self._head_prev = None     # last step's head angles, for its turning rate
         self.head_miss, self.head_wobble, self.head_pitch = 0.0, 0.0, 0.0
@@ -344,7 +356,9 @@ class TRexEnv:
             skull = self.data.geom_xpos[self.model.geom("skull").id]
             parts.append(to_path @ (self.gaze_point - skull[:2]))
         if self.head:
-            # where the look-ahead point is, seen from the skull (see head_settings)
+            # where the look-ahead point (or locked-on print) is, seen from the skull (see head_settings)
+            if self.head_prints:
+                self._update_gaze()
             skull = self.data.geom_xpos[self.model.geom("skull").id]
             parts.append(to_path @ (self.head_look_point(skull) - skull[:2]))
         self.observation = np.concatenate(parts)
@@ -451,8 +465,10 @@ class TRexEnv:
         return np.array([*to_print / (np.linalg.norm(to_print) + 1e-6), 0.0])
 
     def head_look_point(self, skull_pos):
-        """Trackway midline point head_ahead m further along the path than the skull: where the
-        nose should point (TREX_HEAD=1)."""
+        """Where the nose should point (TREX_HEAD=1): the trackway midline point head_ahead m further
+        along the path than the skull, or with TREX_HEAD_PRINT the locked-on print."""
+        if self.head_prints:
+            return self.gaze_point
         return self.track.point_at(self.track.project(skull_pos)[0] + self.head_ahead)
 
     def head_ramp(self):
@@ -853,13 +869,19 @@ class TRexEnv:
             ramp = self.head_ramp()
             look = self.head_look_point(skull_pos) - skull_pos[:2]
             look_heading = np.arctan2(look[1], look[0])
+            if self.head_prints:  # no further from the trunk than the neck can reach
+                trunk = self.data.xmat[self.model.body("torso1").id].reshape(3, 3)[:, 0]
+                trunk_heading = np.arctan2(trunk[1], trunk[0])
+                off_trunk = np.arctan2(np.sin(look_heading - trunk_heading), np.cos(look_heading - trunk_heading))
+                look_heading = trunk_heading + np.clip(off_trunk, -self.head_reach, self.head_reach)
             lead = np.arctan2(np.sin(look_heading - heading[1]), np.cos(look_heading - heading[1]))
             along = heading[1] + ramp * lead  # the nose-along-the-path term turns from the path to the target
             head_align = head_forward_vec @ np.array([np.cos(along), np.sin(along), 0.0])
             head_forward_reward = 85 * max(head_align, 0.0) - 5 * head_tilt_up
             miss = np.arctan2(head_forward_vec[1], head_forward_vec[0]) - look_heading
             miss = np.arctan2(np.sin(miss), np.cos(miss))                                   # + = nose left of target
-            angles = np.array([miss, np.arcsin(np.clip(head_forward_vec[2], -1.0, 1.0)),    # pitch, + = nose up
+            yaw = miss if not self.head_prints else miss + lead  # print lock: left-right angle to the path
+            angles = np.array([yaw, np.arcsin(np.clip(head_forward_vec[2], -1.0, 1.0)),     # pitch, + = nose up
                                np.arctan2(xmat[2, 1], xmat[2, 2])])                         # roll
             rates = np.zeros(3)
             if self._head_prev is not None:
