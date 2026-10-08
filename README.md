@@ -89,7 +89,7 @@ This starts a fresh run. Environment variables (set at submit time on the cluste
 
 | Variable | Effect |
 |---|---|
-| `TREX_XML` | Body and trackway, e.g. `trexml_GOLD22_7500kg_pd_straight.xml`; runs are tagged `-straight` |
+| `TREX_XML` | Body and trackway, e.g. `trexml_GOLD22_7500kg_pd_straight.xml` (runs are tagged `-straight`), or `trexml_GOLD22_7500kg_pd_wideneck.xml`: the curved trackway with the four side-to-side neck/skull joints turning ±0.30 rad instead of ±0.15 (±69° in all instead of ±34°), same stiffness and strength (runs are tagged `-wideneck`) |
 | `TREX_RESUME` | Continue from a checkpoint, e.g. `best_models/sac-<job>-<commit>-50M`; the replay buffer saved beside it is loaded too |
 | `TREX_GAZE=1` | Head aiming: the head term that rewards the nose for facing along the path (85 × cosine of the angle to a level line) uses the level line toward a target footprint ahead instead, so the nose is rewarded for turning left-right onto the print while staying level; tipping the nose up costs 50 × sin(angle), ten times the usual; a flat lock-on bonus is added while the nose is within 10° of the print left-right and within 10° of level; the −40 for the skull more than 5 cm off the midline is dropped, and the −100 head-below-neck check is measured at the joint the head nods at (a level nose puts the skull's centre below the neck). The policy is told where the print is. TensorBoard shows `custom/gaze_on_target`, `custom/gaze_miss_deg` (left-right error) and `custom/nose_pitch_deg` (+ = up). Runs are tagged e.g. `-face8h3b40` |
 | `TREX_GAZE_BONUS` | Size of the lock-on bonus (default 40) |
@@ -127,7 +127,7 @@ When training runs on a remote cluster, run TensorBoard on the cluster and forwa
 uv run python make_videos.py --model best_models/<model>.zip --cameras fixed_track,foot,diagonal
 ```
 
-On the cluster, render on a GPU node, not the login node (without a GPU the floor renders glitchily). `render.sh` passes its arguments to `make_videos.py`, and picks the straight-trackway XML for models whose names contain `-straight-`:
+On the cluster, render on a GPU node, not the login node (without a GPU the floor renders glitchily). `render.sh` passes its arguments to `make_videos.py`, and picks the straight-trackway XML for models whose names contain `-straight-` and the wide-neck XML for `-wideneck-`:
 
 ```bash
 sbatch render.sh --model best_models/<model>.zip --cameras top_down --clean

@@ -14,7 +14,8 @@
 #
 #   sbatch render.sh --model best_models/sac-193040-c15dd99-57M.zip --cameras top_down --clean
 #
-# Straight-trackway models (names containing "-straight-") get the straight XML automatically.
+# Straight-trackway models (names containing "-straight-") get the straight XML automatically, and
+# wide-neck models ("-wideneck-") the wide-neck XML.
 # Videos land in ~/trex-project/scratch/test_videos/; progress is in logs/render-<job id>.out
 
 if [ $# -eq 0 ]; then
@@ -23,6 +24,7 @@ if [ $# -eq 0 ]; then
 fi
 case "$*" in
     *-straight-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_straight.xml} ;;
+    *-wideneck-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_wideneck.xml} ;;
 esac
 
 export MUJOCO_GL=egl
