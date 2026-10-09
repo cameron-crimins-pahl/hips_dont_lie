@@ -99,7 +99,7 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
-    '-wideneck' / '-neck20' for the wider-neck bodies (render.sh picks each one's XML from the name), and e.g. '-face8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
+    '-wideneck' / '-neck20' / '-skull25' for the wider-neck bodies (render.sh picks each one's XML from the name), and e.g. '-face8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
     bonus 40) or '-head4a40s8' for steady-head runs (target 4 m ahead, aim 40, steadiness 8;
     '-headp4a80s8' when the head locks onto the print 4 ahead, '...s8r16-24' when the head terms phase in
     from 16M to 24M steps instead of 8M to 16M)."""
@@ -114,6 +114,7 @@ def get_run_tag():
     trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
     trackway += "-wideneck" if "wideneck" in os.path.basename(XML_PATH) else ""
     trackway += "-neck20" if "neck20" in os.path.basename(XML_PATH) else ""
+    trackway += "-skull25" if "skull25" in os.path.basename(XML_PATH) else ""
     gaze_on, steps, hold, bonus = gaze_settings()
     gaze = f"-face{steps}h{hold}b{bonus:g}" if gaze_on else ""
     head_on, ahead, aim, steady, prints = head_settings()
