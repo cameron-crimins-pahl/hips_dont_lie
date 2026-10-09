@@ -23,7 +23,8 @@ GAZE_PAST_END = 6.0   # m ahead of the skull to look once no print is left ahead
 # Steady head pointed where the animal is going, off unless TREX_HEAD=1: see head_settings().
 HEAD_AIM_WIDTH = np.radians(10.0)   # aim bonus falls to 1/e this far left-right of the look-ahead point
 HEAD_WOBBLE_CAP = 8.0               # rad^2/s^2: cap on the squared head turning rate (a fall whips the head)
-HEAD_RAMP = (8_000_000, 16_000_000) # training steps (all workers) over which the head terms phase in
+# training steps (all workers) over which the head terms phase in; TREX_HEAD_RAMP=16-24 (millions) moves it
+HEAD_RAMP = tuple(float(x) * 1e6 for x in re.split(r"[-,:]", os.environ.get("TREX_HEAD_RAMP") or "8-16"))
 HEAD_REACH_SHARE = 0.85             # print lock: aim no further from the trunk than this share of the neck's yaw range
 
 
@@ -62,8 +63,9 @@ def head_settings():
     The 85 x cosine nose-along-the-path term turns from the path direction at the skull to the
     target too, and the policy is told where the target is (2 extra observations). The rest of the
     reward is unchanged, including the -40 for the skull more than 5 cm off the midline.
-    These head terms phase in linearly over HEAD_RAMP training steps, so the policy learns to walk
-    on exactly the usual reward first; evaluation and videos always use them in full.
+    These head terms phase in linearly over HEAD_RAMP training steps (default 8M -> 16M; TREX_HEAD_RAMP
+    moves it), so the policy learns to walk on exactly the usual reward first; evaluation and videos
+    always use them in full.
     TREX_HEAD_PRINT=N (default 0 = off) locks the head onto a footprint instead: the print N
     ahead of the one the foot last landed on (4: foot on print 1 -> print 5), held until the next
     footfall and then moved on one print (see _update_gaze). The policy is told where that print is.

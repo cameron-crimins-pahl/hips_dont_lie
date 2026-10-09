@@ -19,7 +19,7 @@ from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
     decorate_scene, draw_readouts, clear_trails, update_scene_for, clean_scene,
 )
-from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings, head_settings
+from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings, head_settings, HEAD_RAMP
 from config import (
     XML_PATH,
     SAVED_MODELS_DIR,
@@ -101,7 +101,8 @@ def get_run_tag():
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
     '-wideneck' / '-neck20' for the wider-neck bodies (render.sh picks each one's XML from the name), and e.g. '-face8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
     bonus 40) or '-head4a40s8' for steady-head runs (target 4 m ahead, aim 40, steadiness 8;
-    '-headp4a80s8' when the head locks onto the print 4 ahead)."""
+    '-headp4a80s8' when the head locks onto the print 4 ahead, '...s8r16-24' when the head terms phase in
+    from 16M to 24M steps instead of 8M to 16M)."""
     job_id = os.environ.get("SLURM_JOB_ID", "local")
     try:
         commit = subprocess.check_output(
@@ -117,7 +118,8 @@ def get_run_tag():
     gaze = f"-face{steps}h{hold}b{bonus:g}" if gaze_on else ""
     head_on, ahead, aim, steady, prints = head_settings()
     target = f"p{prints}" if prints else f"{ahead:g}"
-    head = f"-head{target}a{aim:g}s{steady:g}" if head_on else ""
+    ramp = f"r{HEAD_RAMP[0] / 1e6:g}-{HEAD_RAMP[1] / 1e6:g}" if HEAD_RAMP != (8e6, 16e6) else ""
+    head = f"-head{target}a{aim:g}s{steady:g}{ramp}" if head_on else ""
     return f"{job_id}-{commit}{trackway}{gaze}{head}"
 
 
@@ -131,7 +133,7 @@ def use_gaze_settings_of(model_path):
     if m:
         os.environ.update(TREX_GAZE="1", TREX_GAZE_STEPS=m.group(1), TREX_GAZE_HOLD=m.group(2),
                           TREX_GAZE_BONUS=m.group(3))
-    m = re.search(r"-head(p?)([\d.]+)a([\d.]+)s([\d.]+)(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
+    m = re.search(r"-head(p?)([\d.]+)a([\d.]+)s([\d.]+)(?:r[\d.]+-[\d.]+)?(?:-|$)", os.path.splitext(os.path.basename(model_path))[0])
     if m:
         os.environ.update(TREX_HEAD="1", TREX_HEAD_AIM=m.group(3), TREX_HEAD_STEADY=m.group(4))
         os.environ.update({"TREX_HEAD_PRINT": m.group(2)} if m.group(1) else
