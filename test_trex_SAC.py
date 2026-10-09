@@ -514,14 +514,17 @@ class BestModelSaver(EvalCallback):
     best reward. Files are named like:
         sac-<job_id>-<git_commit>-<step>M.zip
         sac-<job_id>-<git_commit>-<step>M_replay_buffer.pkl
-    Prunes older best-pairs, keeping only the `keep_best` most recent.
+    Prunes older best models, keeping the `keep_best` most recent, and keeps the
+    replay buffer (5 GB each; ORCA allows 100 GB per user) only beside the newest
+    `keep_best_buffers` of them, which are the ones a run would resume from.
     """
-    def __init__(self, *args, run_tag=None, keep_best=3, select_by="length", **kwargs):
+    def __init__(self, *args, run_tag=None, keep_best=3, keep_best_buffers=1, select_by="length", **kwargs):
         super().__init__(*args, **kwargs)
         assert select_by in ("length", "reward"), select_by
         assert self.log_path is not None, "BestModelSaver needs log_path (episode lengths come from the eval log)"
         self.run_tag = run_tag or get_run_tag()
         self.keep_best = keep_best
+        self.keep_best_buffers = keep_best_buffers
         self.select_by = select_by
         self._best_score = (-np.inf, -np.inf)
 
@@ -557,10 +560,14 @@ class BestModelSaver(EvalCallback):
             glob.glob(pat),
             key=lambda p: int(re.search(r"-(\d+)M\.zip$", p).group(1)),
         )
-        for old_zip in files[:-self.keep_best]:
-            old_tag = old_zip[:-4]  # strip ".zip"
-            old_buf = old_tag + "_replay_buffer.pkl"
-            for f in (old_zip, old_buf):
+        for i, old_zip in enumerate(files):
+            old_buf = old_zip[:-4] + "_replay_buffer.pkl"  # strip ".zip"
+            doomed = []
+            if i < len(files) - self.keep_best_buffers:
+                doomed.append(old_buf)
+            if i < len(files) - self.keep_best:
+                doomed.append(old_zip)
+            for f in doomed:
                 if os.path.exists(f):
                     try:
                         os.remove(f)
@@ -929,15 +936,15 @@ def train_trex(resume_path=None):
         
         BestModelSaver(eval_env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR, eval_freq=25000, deterministic=True, render=False, verbose=1),
 
-        # policy only every 2M steps: a 5 GB replay buffer that often is a lot of writing to the
-        # network home directory (an NFS "stale file handle" during one crashed run 203303);
-        # CheckpointKeepN below still saves resumable policy + buffer pairs every 10M
+        # policy only every 2M steps: replay buffers are 5 GB each and ORCA allows 100 GB per user
+        # (run 203303 crashed writing one); CheckpointKeepN below still saves a resumable
+        # policy + buffer pair every 10M, keeping the newest buffer
         CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/", name_prefix=f"trex_sac_{run_tag}", save_replay_buffer=False),
 
         
         CheckpointKeepN(save_freq=max(5_000_000 // 4, 1), save_path="./saved_models/",
                 name_prefix=f"trex_sac_{run_tag}", save_replay_buffer=True,
-                keep_buffers=2, verbose=1)
+                keep_buffers=1, verbose=1)
     ]
 
     # periodic and final checkpoints carry the run tag too, so runs training at the same time
