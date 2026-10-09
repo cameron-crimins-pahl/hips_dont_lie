@@ -64,13 +64,19 @@ class RenderConfig:
 
 def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models")):
     """Find the replay buffer saved with resume_path: first the one beside it
-    (<name>_replay_buffer.pkl, as BestModelSaver writes them), else one with a
-    matching step count in the given directories. Step counts alone can match
+    (<name>_replay_buffer.pkl, as BestModelSaver writes them, or for a periodic
+    checkpoint <prefix>_<N>_steps.zip its <prefix>_replay_buffer_<N>_steps.pkl),
+    else one with a matching step count in the given directories. Step counts alone can match
     another run's buffer, which is why the exact pair is tried first.
     Returns the buffer path if found, else None."""
     pair = re.sub(r"\.zip$", "", resume_path) + "_replay_buffer.pkl"
     if os.path.exists(pair):
         return pair
+    m = re.match(r"(.*)_(\d+)_steps$", re.sub(r"\.zip$", "", resume_path))
+    if m:
+        pair = f"{m.group(1)}_replay_buffer_{m.group(2)}_steps.pkl"
+        if os.path.exists(pair):
+            return pair
     m = re.search(r"(\d+)M", os.path.basename(resume_path))
     if not m:
         print(f"[resume] Could not parse step count from {resume_path}; skipping buffer match.", flush=True)
@@ -443,10 +449,14 @@ class TRexGymWrapper(gym.Env):
                     "nose_pitch_deg": float(np.degrees(self.env.head_pitch)), "head_ramp": self.env.head_ramp()}
         return obs.astype(np.float32), float(reward), bool(done), bool(done), info
 
-    def set_training_step(self, n):
+    def set_training_step(self, n, n_envs=1):
         """Callable via VecEnv.env_method: the run's total step count, which phases in the
-        TREX_HEAD terms (trex_env.HEAD_RAMP)."""
+        TREX_HEAD terms (trex_env.HEAD_RAMP). Also brings this env's own step count up to its
+        share of the run (n / n_envs): a resumed run's envs would otherwise restart it from 0 and
+        switch the reward terms gated on it (early_training_cutoff) back off. A fresh run's count
+        already equals that share, so nothing changes there."""
         self.env.training_step = n
+        self.env.total_env_steps = max(self.env.total_env_steps, n // n_envs)
 
     def render(self):
         if self.render_mode == "rgb_array":
@@ -714,8 +724,9 @@ class GazeLoggingCallback(BaseCallback):
 
 
 class HeadLoggingCallback(BaseCallback):
-    """For steady-head runs (TREX_HEAD=1): tells every training env the run's step count, which
-    phases the head terms in (trex_env.HEAD_RAMP; a resumed run carries on where it was), and logs, over all
+    """Tells every training env the run's step count, which phases the TREX_HEAD terms in
+    (trex_env.HEAD_RAMP) and keeps step-gated reward terms right after a resume (see
+    TRexGymWrapper.set_training_step). For steady-head runs (TREX_HEAD=1) it also logs, over all
     training envs and every log_freq steps, the mean left-right angle between the nose and the
     look-ahead point (custom/head_miss_deg), the RMS head turning rate (custom/head_wobble_dps),
     the mean nose pitch, + = up (custom/nose_pitch_deg), and the phase-in weight (custom/head_ramp).
@@ -726,11 +737,11 @@ class HeadLoggingCallback(BaseCallback):
         self.miss, self.wobble2, self.pitch, self.ramp, self.n = 0.0, 0.0, 0.0, 0.0, 0
 
     def _on_training_start(self) -> None:
-        self.training_env.env_method("set_training_step", self.num_timesteps)
+        self.training_env.env_method("set_training_step", self.num_timesteps, self.training_env.num_envs)
 
     def _on_step(self) -> bool:
         if self.n_calls % 250 == 0:
-            self.training_env.env_method("set_training_step", self.num_timesteps)
+            self.training_env.env_method("set_training_step", self.num_timesteps, self.training_env.num_envs)
         for info in self.locals.get("infos", []):
             if "head_miss_deg" in info:
                 self.miss += info["head_miss_deg"]; self.wobble2 += info["head_wobble_dps"] ** 2
@@ -918,7 +929,10 @@ def train_trex(resume_path=None):
         
         BestModelSaver(eval_env, best_model_save_path=BEST_MODEL_DIR, log_path=LOG_DIR, eval_freq=25000, deterministic=True, render=False, verbose=1),
 
-        CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/", name_prefix=f"trex_sac_{run_tag}", save_replay_buffer=True),
+        # policy only every 2M steps: a 5 GB replay buffer that often is a lot of writing to the
+        # network home directory (an NFS "stale file handle" during one crashed run 203303);
+        # CheckpointKeepN below still saves resumable policy + buffer pairs every 10M
+        CheckpointCallback(save_freq=max(1_000_000 // 4, 1), save_path="./saved_models/", name_prefix=f"trex_sac_{run_tag}", save_replay_buffer=False),
 
         
         CheckpointKeepN(save_freq=max(5_000_000 // 4, 1), save_path="./saved_models/",
