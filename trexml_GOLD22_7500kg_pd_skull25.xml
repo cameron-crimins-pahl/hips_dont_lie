@@ -4,8 +4,8 @@
      kp = max torque / min(0.3 rad, half joint range); kv = 1.0 x critical damping at the reference pose.
      integrator=implicitfast: joint chains have tiny effective inertias, so explicit RK4 cannot integrate this damping stably. -->
 <!-- Skull25: as trexml_GOLD22_7500kg_pd.xml, but the side-to-side head-neck joint (skull_joint1) and its motor turn +-0.25 rad
-     instead of +-0.15; the three neck joints stay at +-0.15 (+-40 deg in all instead of +-34). Only the 100 kg skull turns
-     further, not the 600 kg neck. Its kp/kv are kept at the +-0.15 values: same stiffness and strength, more travel. -->
+     instead of +-0.15; the three neck joints stay at +-0.15 (+-40 deg in all instead of +-34). Only the skull (477 kg) turns
+     further; the neck segments (227 kg) keep their range. Its kp/kv are kept at the +-0.15 values: same stiffness and strength, more travel. -->
 <mujoco model="t-rex">
   <compiler angle="radian" meshdir="stl/"/>
 
