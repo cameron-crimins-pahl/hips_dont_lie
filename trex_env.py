@@ -20,6 +20,12 @@ GAZE_NOSE_UP_WEIGHT = 50.0              # x sin(nose pitch above level), per ste
 GAZE_MIN_LEAD = 1.0   # m along the path: a target this close to the skull moves on early
 GAZE_PAST_END = 6.0   # m ahead of the skull to look once no print is left ahead of the head
 
+# TREX_LEGACY_FRAME=1 rebuilds the environment that policies trained before commit d872b99 (2026-09-26,
+# e.g. sac-185288-fe2ec82) saw: they start from the model file's standing pose rather than one moved onto the
+# trackway midline, and their inputs are in world axes rather than relative to the trackway's direction.
+# Only for running or rendering those checkpoints; training uses the default.
+LEGACY_FRAME = os.environ.get("TREX_LEGACY_FRAME", "0") == "1"
+
 # Steady head pointed where the animal is going, off unless TREX_HEAD=1: see head_settings().
 HEAD_AIM_WIDTH = np.radians(10.0)   # aim bonus falls to 1/e this far left-right of the look-ahead point
 HEAD_WOBBLE_CAP = 8.0               # rad^2/s^2: cap on the squared head turning rate (a fall whips the head)
@@ -221,6 +227,8 @@ class TRexEnv:
         _, heading, offset = self.track.project(scratch.geom_xpos[hip_id])
         scratch.qpos[0:2] -= offset * np.array([-np.sin(heading), np.cos(heading)])
         self.spawn_qpos = scratch.qpos.copy()
+        if LEGACY_FRAME:
+            self.spawn_qpos = self.model.qpos0.copy()
 
         self.prev_action = np.zeros(self.model.nu)
         self.action_before = np.zeros(self.model.nu)
@@ -333,6 +341,8 @@ class TRexEnv:
         # qpos[:4] is the root orientation and qvel[:2] its horizontal velocity; the root's angular
         # velocity (qvel[3:6]) is already in the body frame.
         _, heading, _ = self.track.project(hip_pos)
+        if LEGACY_FRAME:
+            heading = 0.0  # world axes (see LEGACY_FRAME)
         c, s = np.cos(heading), np.sin(heading)
         to_path = np.array([[c, s], [-s, c]])
         root_quat = np.empty(4)

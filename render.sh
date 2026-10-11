@@ -15,7 +15,9 @@
 #   sbatch render.sh --model best_models/sac-193040-c15dd99-57M.zip --cameras top_down --clean
 #
 # Straight-trackway models (names containing "-straight-") get the straight XML automatically, and
-# wider-neck models ("-wideneck-", "-neck20-", "-skull25-") their own XML.
+# wider-neck models ("-wideneck-", "-neck20-", "-skull25-") their own XML. Models from commit fe2ec82 (e.g. the
+# straight-trackway run sac-185288-fe2ec82) predate the trackway-relative inputs and midline start, so they get
+# the straight XML and TREX_LEGACY_FRAME=1 (see trex_env.py).
 # Videos land in ~/trex-project/scratch/test_videos/; progress is in logs/render-<job id>.out
 
 if [ $# -eq 0 ]; then
@@ -27,11 +29,12 @@ case "$*" in
     *-wideneck-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_wideneck.xml} ;;
     *-neck20-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_neck20.xml} ;;
     *-skull25-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_skull25.xml} ;;
+    *-fe2ec82-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_straight.xml} TREX_LEGACY_FRAME=${TREX_LEGACY_FRAME:-1} ;;
 esac
 
 export MUJOCO_GL=egl
 module load uv
 cd ~/trex-project
-echo "Node: $SLURMD_NODENAME   XML: ${TREX_XML:-default (curved)}   args: $*"
+echo "Node: $SLURMD_NODENAME   XML: ${TREX_XML:-default (curved)}   legacy frame: ${TREX_LEGACY_FRAME:-0}   args: $*"
 
 uv run python make_videos.py "$@"
