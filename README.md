@@ -1,9 +1,6 @@
 # Hips Don't Lie
 
-**Teaching a 7.5-tonne *Tyrannosaurus rex* to walk the first known *T. rex* trackway, using deep reinforcement learning in MuJoCo.**
-
-<!-- Add a demo clip here, e.g. docs/walk.gif rendered with make_videos.py:
-![T. rex walking the Hell Creek trackway](docs/walk.gif) -->
+**Teaching a 7.5-tonne *Tyrannosaurus rex* to walk on the first known *T. rex* trackway, using deep reinforcement learning in MuJoCo.**
 
 No one has ever seen a *T. rex* walk. Every reconstruction of its gait, in museums, in film and in the scientific literature, has relied on estimation and intuition. This project takes a different approach: a physics-based model of an adult *T. rex* teaches itself to walk, with no reference motion to copy, along a line of target footprints derived from a real fossil trackway. Posture, speed, head and tail carriage are left to emerge from the physics of the body and the demands of stepping into those footprints.
 
@@ -172,7 +169,7 @@ To use a different total mass, such as a published estimate for a particular spe
 
 This is a simplified model, and its results should be read with these assumptions in mind:
 
-- **Skeleton:** simplified to the main locomotor segments. Vertebrae within a segment, forelimb joints and gastralia are not individually articulated.
+- **Skeleton:** simplified to the main locomotor segments. Vertebrae within a segment, forelimb joints and gastralia are not present but the rest of the body is .
 - **Mass proportions:** taken from the Hutchinson et al. (2007) body model of specimen MOR 555, scaled to 7.5 t, because segment data for Samson aren't available.
 - **Rotational inertia:** derived from the bone meshes, so it likely underestimates that of a fleshed animal.
 - **Muscle strength:** set by a rule (at least twice static load), not by muscle reconstructions. Joint ranges of motion are the author's estimates.
@@ -190,7 +187,7 @@ This is a simplified model, and its results should be read with these assumption
 
 ## Citation
 
-A manuscript describing this work is in preparation. Until then, please cite the repository:
+Cite the repository:
 
 ```bibtex
 @misc{pahl_hips_dont_lie,
