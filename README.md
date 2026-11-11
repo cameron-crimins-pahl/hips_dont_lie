@@ -14,7 +14,7 @@ A rigid-body musculoskeletal model built from Blender meshes of the skeleton, si
 
 | | |
 |---|---|
-| Specimen | Proportions based on the *T. rex* specimen "Samson" (~11.7 m) |
+| Specimen | Proportions based on the *T. rex* specimen MOR 555 (~11.7 m) |
 | Mass | 7,500 kg, distributed across segments using the fleshed-body proportions of Hutchinson et al. (2007), Table 3 |
 | Joints | 38 hinge joints: spine (3 × 2), neck (3 × 2), skull (2), tail (5 × 2), and per leg: hip (2), knee, ankle and three toes |
 | Control | Joint-angle (PD) control: the policy sets a target angle for each joint, and a spring-damper "muscle" drives the joint toward it |
