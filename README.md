@@ -184,6 +184,7 @@ This is a simplified model, and its results should be read with these assumption
 - Raffin A, Kober J, Stulp F. 2022. Smooth exploration for robotic reinforcement learning. *Proceedings of the 5th Conference on Robot Learning*, PMLR 164.
 - Raffin A, Hill A, Gleave A, Kanervisto A, Ernestus M, Dormann N. 2021. Stable-Baselines3: reliable reinforcement learning implementations. *Journal of Machine Learning Research* 22(268): 1–8.
 - Todorov E, Erez T, Tassa Y. 2012. MuJoCo: a physics engine for model-based control. *IEEE/RSJ IROS*.
+- Plus all the references in the paper
 
 ## Citation
 
