@@ -70,6 +70,37 @@ def front_camera(env, target_geom, distance=14.0, elevation=-5.0, height=3.0):
     return follow_camera(env, target_geom, distance=distance, elevation=elevation, height=height, turn=180.0)
 
 
+# Virtual camera framed like Tippett Studio's go-motion T. rex walk test for Jurassic Park: three-quarter front
+# view from the animal's left, travelling with it, against a black background (no floor or footprints).
+TIPPETT_CAMERAS = {"tippett": "HIPS"}
+
+
+def tippett_camera(env, target_geom, distance=7.0, elevation=-2.0, height=3.7, turn=230.0, ahead=1.2):
+    """follow_camera from the animal's front left (230 deg: 40 deg round from a side view towards the head), close
+    in at chest height and aimed `ahead` m in front of `target_geom` along the path, so the head fills the top left,
+    the tail reaches the right edge and the feet run off the bottom, as in the go-motion test."""
+    cam = follow_camera(env, target_geom, distance=distance, elevation=elevation, height=height, turn=turn)
+    h = track_heading(env.track, env.track.project(env.data.geom_xpos[env.model.geom(target_geom).id])[0])
+    cam.lookat[0] += ahead * np.cos(h)
+    cam.lookat[1] += ahead * np.sin(h)
+    return cam
+
+
+def _without_ground(renderer, env, update):
+    """Run update() (a renderer.update_scene call) with the floor and footprints left out of the scene: they are
+    moved to geom group 5, which the renderer is told not to draw, and put back afterwards."""
+    m = env.model
+    hide = env.__dict__.setdefault("_ground_geoms", [i for i in range(m.ngeom)
+                                                     if m.geom(i).name == "floor" or m.geom(i).name.startswith("footprint")])
+    groups, opt = m.geom_group[hide].copy(), renderer._scene_option
+    shown = opt.geomgroup[5]
+    m.geom_group[hide], opt.geomgroup[5] = 5, 0
+    try:
+        update()
+    finally:
+        m.geom_group[hide], opt.geomgroup[5] = groups, shown
+
+
 # Fixed map-style camera straight above the whole trackway.
 OVERHEAD_CAMERAS = ("top_down",)
 
@@ -105,6 +136,9 @@ def update_scene_for(renderer, env, camera, follow_distance=12.0):
         renderer.update_scene(env.data, camera=follow_camera(env, FOLLOW_CAMERAS[camera], distance=follow_distance))
     elif camera in FRONT_CAMERAS:
         renderer.update_scene(env.data, camera=front_camera(env, FRONT_CAMERAS[camera]))
+    elif camera in TIPPETT_CAMERAS:
+        cam = tippett_camera(env, TIPPETT_CAMERAS[camera])
+        _without_ground(renderer, env, lambda: renderer.update_scene(env.data, camera=cam))
     elif camera in OVERHEAD_CAMERAS:
         cam, span = top_down_camera(env, renderer.width / renderer.height)
         g = env.model.vis.global_
@@ -359,6 +393,340 @@ def set_vis_flags(renderer, grf=True, com=True, contacts=True, actuator=True):
     f[mujoco.mjtVisFlag.mjVIS_CONTACTPOINT] = contacts
     f[mujoco.mjtVisFlag.mjVIS_CONTACTFORCE] = grf     # <-- the toggleable one
     f[mujoco.mjtVisFlag.mjVIS_ACTUATOR] = actuator
+
+
+# Segments drawn as solid bodies with --fleshed: the three trunk segments, whose rib meshes become filled barrels.
+FLESHED_GEOMS = ("torso1", "torso2", "torso3")
+
+
+def flesh_out(renderer, model, names=FLESHED_GEOMS):
+    """Call after update_scene: draw these mesh geoms as their convex hulls (the shrink-wrapped solid round each
+    rib cage), so the trunk reads as a body rather than bare ribs. Drawing only; the physics is unchanged."""
+    ids = {model.geom(n).id for n in names}
+    for g in renderer.scene.geoms[:renderer.scene.ngeom]:
+        if g.objtype == mujoco.mjtObj.mjOBJ_GEOM and g.objid in ids and g.type == mujoco.mjtGeom.mjGEOM_MESH \
+                and model.mesh_graphadr[model.geom_dataid[g.objid]] >= 0:
+            g.dataid = 2 * int(model.geom_dataid[g.objid]) + 1   # odd dataid = the mesh's convex hull
+
+
+# Fuller rib cage for videos (--ribs): three ribs a side on each trunk segment instead of one. Drawn into the scene
+# only; the trunk meshes, and so the masses, contacts and the walk, are untouched.
+RIB_SEGMENTS = ("torso1", "torso2", "torso3")
+RIB_SPACING = 0.19           # m between ribs: each segment carries three dorsal vertebrae (its three neural spines)
+RIB_POINTS = 120             # capsules per rib: short, so the bend from one to the next (and its shading) is slight
+
+
+def _mesh_parts(V, F):
+    """Connected pieces of a mesh: a label per vertex (vertices first merged where they coincide)."""
+    _, inv = np.unique(np.round(V, 5), axis=0, return_inverse=True)
+    F = inv.ravel()[F]
+    lab = np.arange(inv.max() + 1)
+    while True:                                               # spread the lowest label across each face until stable
+        m = lab[F].min(1)
+        new = lab.copy()
+        for k in range(3):
+            np.minimum.at(new, F[:, k], m)
+        new = new[new]
+        if np.array_equal(new, lab):
+            return lab[inv.ravel()]
+        lab = new
+
+
+def _trace_rib(V):
+    """Centre line (RIB_POINTS points, head to tip) and radius profile of one rib, from its vertices. Ribs arc down
+    the side from the backbone, so the vertices are binned by angle round the middle of the arc, seen from the front."""
+    side = 1.0 if V[:, 1].mean() > 0 else -1.0
+    zc = 0.5 * (V[:, 2].min() + V[:, 2].max())
+    th = np.arctan2(side * V[:, 1], V[:, 2] - zc)             # 0 at the top, pi at the bottom, round the outside
+    edges = np.linspace(th.min(), th.max(), 61)
+    C = np.array([V[(th >= a) & (th < b)].mean(0) for a, b in zip(edges, edges[1:]) if ((th >= a) & (th < b)).sum() > 10])
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]
+    C = np.stack([np.interp(np.linspace(0, s[-1], RIB_POINTS), s, C[:, i]) for i in range(3)], 1)
+    for _ in range(20):                                       # smooth the bends (ends fixed)
+        C[1:-1] = 0.25 * C[:-2] + 0.5 * C[1:-1] + 0.25 * C[2:]
+    d = np.linalg.norm(V[:, None, :] - C[None], axis=2)
+    near, dist = d.argmin(1), d.min(1)
+    r = np.array([np.percentile(dist[near == i], 98) if (near == i).sum() > 5 else np.nan for i in range(RIB_POINTS)])
+    r = np.interp(np.arange(RIB_POINTS), np.flatnonzero(~np.isnan(r)), r[~np.isnan(r)])
+    k = 15                                                    # smooth the thickness along the rib
+    r = np.convolve(np.r_[[r[0]] * (k // 2), r, [r[-1]] * (k // 2)], np.ones(k) / k, mode="valid")
+    return C, 1.05 * r                                         # just thick enough to cover the rib it traces
+
+
+def _rib_cage(model):
+    """For each trunk segment and side: the ribs to draw, as (body id, centre line in the body's frame, radii). The
+    segment's own rib (traced from its mesh) is redrawn in place, with one rib RIB_SPACING ahead and one behind,
+    shaped between it and the neighbouring segment's rib so the cage tapers smoothly; the rearmost rib is shortened."""
+    traced = {}                                               # side -> [(head x, centre line, radii, body)] by x
+    for name in RIB_SEGMENTS:
+        g = model.geom(name).id; mid = model.geom_dataid[g]
+        V = model.mesh_vert[model.mesh_vertadr[mid]:model.mesh_vertadr[mid] + model.mesh_vertnum[mid]].astype(float)
+        F = model.mesh_face[model.mesh_faceadr[mid]:model.mesh_faceadr[mid] + model.mesh_facenum[mid]]
+        R = np.zeros(9); mujoco.mju_quat2Mat(R, model.geom_quat[g])
+        V = V @ R.reshape(3, 3).T + model.geom_pos[g]         # into the segment body's frame
+        lab = _mesh_parts(V, F)
+        labels, counts = np.unique(lab, return_counts=True)
+        for big in labels[np.argsort(counts)[-2:]]:           # the two largest pieces are the ribs
+            C, r = _trace_rib(V[lab == big])
+            traced.setdefault("L" if C[:, 1].mean() > 0 else "R", []).append((C[0, 0], C, r, model.geom_bodyid[g]))
+    cage = []
+    for side, ribs in traced.items():
+        ribs.sort(key=lambda t: t[0])
+        xs = [t[0] for t in ribs]
+        for x0, C0, r0, body in ribs:
+            for dx in (-RIB_SPACING, 0.0, RIB_SPACING):
+                x = x0 + dx
+                if dx == 0.0:
+                    C, r = C0, r0
+                elif x > xs[-1]:                              # ahead of the front segment's rib: same shape
+                    C, r = ribs[-1][1] + [x - xs[-1], 0, 0], ribs[-1][2]
+                elif x < xs[0]:                               # behind the rear segment's rib: shorter
+                    f = max(0.6, 1.0 - 1.3 * (xs[0] - x))
+                    head = ribs[0][1][0] + [x - xs[0], 0, 0]
+                    C, r = head + f * (ribs[0][1] - ribs[0][1][0]), max(f, 0.8) * ribs[0][2]
+                else:                                         # between two segments' ribs: blend their shapes
+                    i = int(np.searchsorted(xs, x)) - 1
+                    w = (x - xs[i]) / (xs[i + 1] - xs[i])
+                    (_, Ca, ra, _), (_, Cb, rb, _) = ribs[i], ribs[i + 1]
+                    C = (1 - w) * Ca + w * Cb; C = C + [x - C[0, 0], 0, 0]
+                    r = (1 - w) * ra + w * rb
+                cage.append((body, C, r))
+    return cage
+
+
+RIB_VOXEL = 0.04             # m: block size of the blocky ribs (--ribs blocky)
+
+
+def _rib_blocks(cage, size=RIB_VOXEL):
+    """The ribs of _rib_cage as blocks on a grid in each trunk segment's own frame (so a segment's blocks line up
+    and move with it). Each rib is drawn from its outline seen from the front: a band of blocks within the rib's
+    thickness of its centre line (at least one block, so the band is two blocks across and joined face to face;
+    at most two), each block of the band filled front to back over the rib's depth there, which hides the
+    segment's own thinner rib inside the middle one. Where the rib slants back the band steps back in whole
+    blocks. The filled blocks of each vertical column are merged into one box. Returns [(body, centres, half sizes)]."""
+    out = []
+    for body in sorted({b for b, _, _ in cage}):
+        filled = set()
+        for b, C, r in cage:
+            if b != body:
+                continue
+            lo = np.floor((C[:, 1:].min(0) - 2 * size) / size).astype(int) - 1
+            hi = np.ceil((C[:, 1:].max(0) + 2 * size) / size).astype(int) + 1
+            px = np.stack(np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]), indexing="ij"), -1).reshape(-1, 2)
+            d = np.linalg.norm((px + 0.5)[:, None, :] * size - C[None, :, 1:], axis=2)   # in the front (y-z) view
+            near = d.argmin(1)
+            on = d[np.arange(len(px)), near] <= np.clip(r[near] + size / 3, size, 2 * size)
+            for (j, k), n in zip(map(tuple, px[on]), near[on]):
+                a, z = int(np.floor((C[n, 0] - r[n]) / size)), int(np.floor((C[n, 0] + r[n]) / size))
+                filled |= {(i, j, k) for i in range(a, z + 1)}
+        cols = {}
+        for i, j, k in filled:
+            cols.setdefault((i, j), []).append(k)
+        centres, halves = [], []
+        for (i, j), ks in cols.items():
+            ks.sort(); start = ks[0]
+            for a, b in zip(ks, ks[1:] + [None]):
+                if b != a + 1:                                # end of a run of filled blocks
+                    centres.append([(i + 0.5) * size, (j + 0.5) * size, 0.5 * (start + a + 1) * size])
+                    halves.append([0.5 * size, 0.5 * size, 0.5 * (a + 1 - start) * size])
+                    start = b
+        out.append((body, np.array(centres), np.array(halves)))
+    return out
+
+
+def add_ribs(renderer, env, blocky=False):
+    """Call after update_scene: draw the rib cage of _rib_cage in the bone colour, each rib moving with its trunk
+    segment: as chains of capsules, or with blocky=True as blocks (_rib_blocks). The segment's own (thinner) rib is
+    hidden inside the middle one."""
+    m, d, scene = env.model, env.data, renderer.scene
+    cage = env.__dict__.get("_rib_cage") or env.__dict__.setdefault("_rib_cage", _rib_cage(m))
+    look = next((g for g in scene.geoms[:scene.ngeom]                # copy the trunk mesh's colour and finish
+                 if g.objtype == mujoco.mjtObj.mjOBJ_GEOM and g.objid == m.geom(RIB_SEGMENTS[0]).id), None)
+    rgba = np.array(look.rgba, np.float32) if look is not None else np.array([0.5, 0.5, 0.5, 1.0], np.float32)
+
+    def new_geom():
+        if scene.ngeom >= scene.maxgeom:
+            return None
+        g = scene.geoms[scene.ngeom]; scene.ngeom += 1
+        return g
+
+    def finish(g):
+        if look is not None:
+            g.emission, g.specular, g.shininess, g.reflectance = look.emission, look.specular, look.shininess, look.reflectance
+        g.category = mujoco.mjtCatBit.mjCAT_DYNAMIC
+
+    if blocky:
+        blocks = env.__dict__.get("_rib_blocks") or env.__dict__.setdefault("_rib_blocks", _rib_blocks(cage))
+        for body, centres, halves in blocks:
+            R = d.xmat[body].reshape(3, 3)
+            for c, h in zip(d.xpos[body] + centres @ R.T, halves):
+                g = new_geom()
+                if g is None:
+                    return
+                mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_BOX, h, c, d.xmat[body], rgba)
+                finish(g)
+        return
+    for body, C, r in cage:
+        P = d.xpos[body] + C @ d.xmat[body].reshape(3, 3).T
+        for i in range(len(P) - 1):
+            g = new_geom()
+            if g is None:
+                return
+            mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_CAPSULE, np.zeros(3), np.zeros(3), np.eye(3).flatten(), rgba)
+            mujoco.mjv_connector(g, mujoco.mjtGeom.mjGEOM_CAPSULE, 0.5 * (r[i] + r[i + 1]), P[i], P[i + 1])
+            finish(g)
+
+
+# Neural spines, chevrons and cervical ribs for videos (--spines), after the Dreadnoughtus model's hand-made bones,
+# one set per vertebra (per spine wedge on the segment meshes). Spines and chevrons are spikes: wedges as wide as the
+# centrum at the base, narrowing to a ridge. Spines lean back SPINE_LEAN from the vertebra's upright; chevrons hang
+# almost straight down under the front of the tail; each neck vertebra has a pair of short, slim cervical ribs angled
+# back and out from the midline.
+# Drawn into the scene only, like the ribs: the meshes, and so the physics and the walk, are untouched.
+SPINE_SEGMENTS = {"neck": ("neck1", "neck2", "neck3"), "trunk": ("torso1", "torso2", "torso3"),
+                  "tail": ("tail1", "tail2", "tail3", "tail4", "tail5", "tail6")}
+SPINE_LEAN = np.radians(40)  # spines lean back this far from the vertebra's upright (the Dreadnoughtus: 39)
+SPINE_HEIGHT = {"neck": 0.8, "trunk": 2.0, "tail": (1.4, 0.4)}   # x the vertebra's length (tail: first to last)
+CHEVRONS = (1, 12, 1.5, 0.6)  # tail vertebrae 2 to 12 (0-based from the hips) carry chevrons, 1.5 to 0.6 x length
+CHEVRON_LEAN = np.radians(10)
+NECK_RIB = (1.2, np.radians(25), np.radians(30))   # cervical ribs: x the vertebra's length; out from the midline and
+                                                   # down from the neck's line, the rest of the way pointing back
+SPIKE_TIP = 0.35             # a spike's width at its tip, as a fraction of its width at the base (chevrons: a ridge)
+SPINE_TOP = (0.4, 0.75)      # neural spines end blunt, like the Dreadnoughtus's: a flat top this long (x the base's
+                             # length) and this wide (x its width), rather than a sharp ridge
+
+
+def _right_triangles(a, b, c, outward):
+    """Triangle abc as the right triangles MuJoCo draws (mjGEOM_TRIANGLE: a corner, legs along its frame's x and y,
+    lit on the side its z faces), split at the foot of the altitude onto the longest side and turned to face
+    `outward`. Returns [(corner, (leg x, leg y, 0), rotation)]."""
+    P = [np.asarray(p, float) for p in (a, b, c)]
+    k = int(np.argmax([np.linalg.norm(P[(i + 2) % 3] - P[(i + 1) % 3]) for i in range(3)]))   # opposite the longest
+    top, q, r = P[k], P[(k + 1) % 3], P[(k + 2) % 3]
+    foot = q + ((top - q) @ (r - q)) / ((r - q) @ (r - q)) * (r - q)
+    out = []
+    for end in (q, r):
+        lu, lv = np.linalg.norm(end - foot), np.linalg.norm(top - foot)
+        if lu < 1e-6 or lv < 1e-6:
+            continue
+        u, v = (end - foot) / lu, (top - foot) / lv
+        if np.cross(u, v) @ outward < 0:
+            u, v, lu, lv = v, u, lv, lu
+        out.append((foot, np.array([lu, lv, 0.0]), np.stack([u, v, np.cross(u, v)], 1)))
+    return out
+
+
+def _spike(base, along, front, length, base_len, width, top=(0.0, SPIKE_TIP), sink=0.02):
+    """A spike: a tapering block on a base `base_len` long (along `front`) and `width` wide, ending `length` along unit
+    vector `along` in a top top[0] x as long and top[1] x as wide (a top 0 long is a sharp ridge), starting `sink`
+    inside the bone it grows from. Returns its faces as right triangles (_right_triangles); the base is inside the
+    bone, so it isn't drawn."""
+    side = np.array([0.0, 1.0, 0.0])
+    corners = lambda c, l, w: [c + s1 * 0.5 * l * front + s2 * 0.5 * w * side for s1, s2 in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+    FL, FR, BR, BL = corners(base - along * sink, base_len, width)
+    TFL, TFR, TBR, TBL = corners(base + along * length, top[0] * base_len, top[1] * width)
+    c = np.mean([FL, FR, BR, BL, TFL, TFR, TBR, TBL], 0)
+    quads = [(FL, BL, TBL, TFL), (FR, BR, TBR, TFR), (FL, FR, TFR, TFL), (BL, BR, TBR, TBL), (TFL, TFR, TBR, TBL)]
+    tris = [t for q in quads for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))]
+    return [r for t in tris if np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0])) > 1e-9
+            for r in _right_triangles(*t, outward=np.mean(t, 0) - c)]
+
+
+def _slab(base, u, length, thick, wide, sink=0.02):
+    """A box from `base` along unit vector u (its long axis), `thick` across in the side view and `wide` side to side,
+    starting `sink` inside whatever it grows from. Returns (centre, half sizes, rotation) in the body's frame."""
+    y = np.array([0.0, 1.0, 0.0]) - u[1] * u
+    y = y / np.linalg.norm(y) if np.linalg.norm(y) > 1e-6 else np.array([1.0, 0.0, 0.0])
+    x = np.cross(y, u)
+    return base + u * (0.5 * length - sink), np.array([0.5 * thick, 0.5 * wide, 0.5 * length]), np.stack([x, y, u], 1)
+
+
+def _spine_parts(model, trunk=True):
+    """The spines, chevrons and cervical ribs to draw: [(body, geom type, position, size, rotation)] in each segment
+    body's frame (spikes as triangles, cervical ribs as boxes). Each vertebra is found from a spine wedge of its
+    segment's mesh: the wedge's base and the direction to its tip give the vertebra's upright; the segment's centrum
+    (its widest small piece) gives its width and underside."""
+    TRI, BOX = mujoco.mjtGeom.mjGEOM_TRIANGLE, mujoco.mjtGeom.mjGEOM_BOX
+    verts = []                                                # (region, body, base, up, back, half width, centrum)
+    for region, names in SPINE_SEGMENTS.items():
+        if region == "trunk" and not trunk:
+            continue
+        for name in names:
+            body = model.body(name).id
+            for g in range(model.ngeom):
+                if model.geom_bodyid[g] != body or model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
+                    continue
+                mid = model.geom_dataid[g]
+                V = model.mesh_vert[model.mesh_vertadr[mid]:model.mesh_vertadr[mid] + model.mesh_vertnum[mid]].astype(float)
+                F = model.mesh_face[model.mesh_faceadr[mid]:model.mesh_faceadr[mid] + model.mesh_facenum[mid]]
+                R = np.zeros(9); mujoco.mju_quat2Mat(R, model.geom_quat[g])
+                V = V @ R.reshape(3, 3).T + model.geom_pos[g]
+                lab = _mesh_parts(V, F)
+                parts = [np.unique(V[lab == l].round(5), axis=0) for l in np.unique(lab)]
+                wedges = [P for P in parts if len(P) == 8 and np.ptp(P[:, 2]) < 0.2]
+                centrum = [P for P in parts if len(P) > 8 and np.abs(P[:, 1]).max() < 0.1]
+                if not wedges or not centrum:
+                    continue
+                centrum = max(centrum, key=len)
+                axis = np.linalg.eigh(np.cov((centrum - centrum.mean(0))[:, [0, 2]].T))[1][:, -1]
+                back = np.array([axis[0], 0.0, axis[1]]) * (-1.0 if axis[0] > 0 else 1.0)   # toward the tail (-x)
+                for P in wedges:
+                    o = np.argsort(P[:, 2])
+                    base, tip = P[o[:4]].mean(0), P[o[4:]].mean(0)
+                    up = (tip - base) / np.linalg.norm(tip - base)
+                    verts.append((region, body, base, up, back, 0.5 * np.ptp(centrum[:, 1]), centrum))
+    out = []
+    by_region = {r: sorted([v for v in verts if v[0] == r], key=lambda v: -v[2][0]) for r in SPINE_SEGMENTS}
+    for region, vs in by_region.items():
+        if not vs:
+            continue
+        xs = np.array([v[2][0] for v in vs])
+        spacing = np.abs(np.gradient(xs)) if len(xs) > 1 else np.array([0.2])
+        for i, (_, body, base, up, back, half_w, centrum) in enumerate(vs):
+            Lv = float(spacing[i])                            # this vertebra's length
+            h = SPINE_HEIGHT[region]
+            k = np.interp(i, [0, len(vs) - 1], h) if isinstance(h, tuple) else h
+            u = np.cos(SPINE_LEAN) * up + np.sin(SPINE_LEAN) * back
+            L = k * Lv
+            out += [(body, TRI, *t) for t in _spike(base, u, -back, L, max(0.06, 0.45 * L), 2 * half_w, top=SPINE_TOP)]
+            near = centrum[np.abs(centrum[:, 0] - base[0]) < 0.6 * Lv]
+            near = near if len(near) else centrum
+            under = near[np.argmin(near @ up)]                # the centrum's underside below this vertebra
+            if region == "tail" and CHEVRONS[0] <= i <= CHEVRONS[1]:
+                f = np.interp(i, CHEVRONS[:2], CHEVRONS[2:])
+                d = -np.cos(CHEVRON_LEAN) * up + np.sin(CHEVRON_LEAN) * back
+                start = np.array([base[0], 0.0, base[2]]) + back * 0.3 * Lv
+                start = start - ((start - under) @ up) * up          # on the underside, a little behind the spine
+                L = f * Lv
+                out += [(body, TRI, *t) for t in _spike(start, d, -back, L, max(0.05, 0.4 * L), 1.6 * half_w)]
+            if region == "neck":
+                k, out_a, down_a = NECK_RIB
+                for side in (1.0, -1.0):
+                    d = (np.cos(down_a) * np.cos(out_a) * back + np.sin(out_a) * np.array([0.0, side, 0.0])
+                         - np.sin(down_a) * up)
+                    d = d / np.linalg.norm(d)
+                    start = np.array([base[0], side * half_w, base[2]])
+                    start = start - ((start - under) @ up) * up      # at the centrum's lower edge
+                    out.append((body, BOX, *_slab(start, d, k * Lv, 0.035, 0.035, sink=0.01)))
+    return out
+
+
+def add_spines(renderer, env, trunk=True):
+    """Call after update_scene: draw _spine_parts in the bone colour, each moving with its segment."""
+    m, d, scene = env.model, env.data, renderer.scene
+    parts = env.__dict__.get("_spine_parts") or env.__dict__.setdefault("_spine_parts", _spine_parts(m, trunk))
+    look = next((g for g in scene.geoms[:scene.ngeom]
+                 if g.objtype == mujoco.mjtObj.mjOBJ_GEOM and g.objid == m.geom(RIB_SEGMENTS[0]).id), None)
+    rgba = np.array(look.rgba, np.float32) if look is not None else np.array([0.5, 0.5, 0.5, 1.0], np.float32)
+    for body, gtype, p, size, R in parts:
+        if scene.ngeom >= scene.maxgeom:
+            return
+        g = scene.geoms[scene.ngeom]; scene.ngeom += 1
+        B = d.xmat[body].reshape(3, 3)
+        mujoco.mjv_initGeom(g, gtype, size, d.xpos[body] + B @ p, (B @ R).flatten(), rgba)
+        if look is not None:
+            g.emission, g.specular, g.shininess, g.reflectance = look.emission, look.specular, look.shininess, look.reflectance
+        g.category = mujoco.mjtCatBit.mjCAT_DYNAMIC
 
 
 def clean_scene(renderer, model):

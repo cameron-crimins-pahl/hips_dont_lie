@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
-    decorate_scene, draw_readouts, clear_trails, update_scene_for, clean_scene,
+    decorate_scene, draw_readouts, clear_trails, update_scene_for, clean_scene, flesh_out, add_ribs, add_spines,
 )
 from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings, head_settings, HEAD_RAMP
 from config import (
@@ -61,6 +61,10 @@ class RenderConfig:
     speed: float = None       # if set, frames are scheduled by sim time so playback = speed x real time
                               # at any fps (overrides frames_per_step). speed=1 -> real time.
     clean: bool = False       # no overlays or MuJoCo markers at all (see viz_extras.clean_scene)
+    fleshed: bool = False     # trunk drawn as solid bodies instead of bare ribs (see viz_extras.flesh_out)
+    ribs: str = ""            # fuller rib cage, three ribs a side per trunk segment: "smooth" or "blocky" (see
+                              # viz_extras.add_ribs); "" = the model's own ribs
+    spines: bool = False      # neural spines, chevrons and cervical ribs as slabs (see viz_extras.add_spines)
 
 def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models")):
     """Find the replay buffer saved with resume_path: first the one beside it
@@ -182,6 +186,12 @@ def render_frame(renderer, env, camera, viz):
     if "trackway" in feats:
         update_trackway_colors(env)            # sets geom_rgba -> before update_scene
     update_scene_for(renderer, env, camera)
+    if viz.fleshed:
+        flesh_out(renderer, env.model)
+    if viz.ribs:
+        add_ribs(renderer, env, blocky=(viz.ribs == "blocky"))   # adds capsules or boxes -> after update_scene
+    if viz.spines:
+        add_spines(renderer, env)              # adds boxes -> after update_scene
     if "trail" in feats:
         decorate_scene(renderer, env)          # adds ribbon/dot -> after update_scene
     frame = renderer.render()
@@ -800,7 +810,9 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
 
     saved = []
     for camera_name in viz.cameras:
-        video_path = os.path.join(output_dir, f"{tag}_{camera_name}{'_clean' if viz.clean else ''}.mp4")
+        ribs = {"smooth": "_ribs", "blocky": "_blockyribs"}.get(viz.ribs, "")
+        video_path = os.path.join(output_dir, f"{tag}_{camera_name}{ribs}{'_spines' if viz.spines else ''}{'_fleshed' if viz.fleshed else ''}"
+                                              f"{'_clean' if viz.clean else ''}.mp4")
         if record_policy_video(model, video_path, camera_name, viz):
             print(f"Saved {video_path}", flush=True)
             saved.append(video_path)

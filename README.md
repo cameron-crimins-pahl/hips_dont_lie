@@ -135,8 +135,11 @@ Videos are 1920×1080 at 60 fps in true real time by default, saved to `scratch/
 
 | Option | Effect |
 |---|---|
-| `--cameras` | `diagonal`, `diag_front`, `front`, `top`, `fixed_track`, `track`, `follow_close`, `foot` (close-up of footprint 3); `follow_hips` and `follow_head` travel beside the animal; `follow_front` travels ahead of it, looking back at its face; `top_down` is a fixed, map-like view of the whole trackway. Default: `fixed_track,follow_hips,front,top_down` |
+| `--cameras` | `diagonal`, `diag_front`, `front`, `top`, `fixed_track`, `track`, `follow_close`, `foot` (close-up of footprint 3); `follow_hips` and `follow_head` travel beside the animal; `follow_front` travels ahead of it, looking back at its face; `tippett` travels with it in a close three-quarter front view from its left on a black background, framed like Tippett Studio's go-motion *T. rex* walk test for *Jurassic Park* (use with `--clean`); `top_down` is a fixed, map-like view of the whole trackway. Default: `fixed_track,follow_hips,front,top_down` |
 | `--clean` | No overlays, markers or text at all; files end in `_clean` |
+| `--fleshed` | Draw the trunk as a solid body (each rib cage's convex hull) instead of bare ribs; drawing only, the walk is unchanged; files get `_fleshed` |
+| `--ribs [smooth\|blocky]` | Draw a fuller rib cage: three ribs a side per trunk segment (one under each neural spine) instead of one, tapering toward the hips; `--ribs` alone gives round ribs (files get `_ribs`), `--ribs blocky` ribs built of 4 cm blocks (files get `_blockyribs`); drawing only, the walk is unchanged |
+| `--spines` | Draw neural spines on every vertebra (leaning back, as wide as the centrum), chevrons under the front two-thirds of the tail, and a pair of short cervical ribs under each neck vertebra, after the Dreadnoughtus model's bones (spines and chevrons as wedge-shaped spikes, cervical ribs as slim rods); drawing only, the walk is unchanged; files get `_spines` |
 | `--features` | Overlays: `hud`, `grf`, `trail`, `trackway`, `froude`, `chronogram`, `hipcompass`, `minimap`, or `all` / `none` / `gait`. `all` (the default) leaves out the minimap; add it with `all,minimap` |
 | `--speed 0.3` | Slow motion (slowest allowed at 60 fps) |
 | `--max-steps 300` | Length in policy steps (20 steps = 1 s) |

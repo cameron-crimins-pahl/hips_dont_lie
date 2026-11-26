@@ -72,7 +72,9 @@ def build_parser():
                         "Model cameras: diagonal, diag_front, front, top, foot, fixed_track, "
                         "fixed_track_middle, track, follow_close. Travelling cameras that stay beside "
                         "the animal along the trackway, seen from its right: follow_hips, follow_head. "
-                        "Travelling camera ahead of the animal, looking back at its face: follow_front. Fixed "
+                        "Travelling camera ahead of the animal, looking back at its face: follow_front. Travelling "
+                        "three-quarter front view from its left on a black background, framed like Tippett Studio's "
+                        "go-motion T. rex walk test for Jurassic Park (use with --clean): tippett. Fixed "
                         "map-style view straight down on the whole trackway: top_down")
     p.add_argument("--features", default="all",
                    help="comma list of overlays, or all/none/gait (default: all = everything except "
@@ -98,6 +100,18 @@ def build_parser():
                    help="no overlays or markers at all: no HUD or text, minimap, gait strip, compass, centre of "
                         "mass, contact or joint markers, or toe collision spheres; just the animal, the ground and "
                         "the footprints. Files end in _clean, so they don't overwrite the annotated versions")
+    p.add_argument("--fleshed", action="store_true",
+                   help="draw the three trunk segments as solid bodies (each rib cage's convex hull) instead of bare "
+                        "ribs. Drawing only: the physics and the walk are unchanged. Files get _fleshed in the name")
+    p.add_argument("--ribs", nargs="?", const="smooth", default="", choices=("smooth", "blocky"),
+                   help="draw a fuller rib cage: three ribs a side on each trunk segment instead of one, tapering "
+                        "toward the hips; '--ribs' or '--ribs smooth' for round ribs (files get _ribs), '--ribs blocky' "
+                        "for ribs built of 4 cm blocks (files get _blockyribs). Drawing only: the physics and the walk "
+                        "are unchanged")
+    p.add_argument("--spines", action="store_true",
+                   help="draw neural spines on every vertebra, chevrons under the front of the tail and a pair of short "
+                        "cervical ribs under each neck vertebra, after the Dreadnoughtus model's bones: spines and chevrons as wedge-shaped spikes, cervical ribs as slim rods. "
+                        "Drawing only: the physics and the walk are unchanged. Files get _spines in the name")
     p.add_argument("--journal", action="store_true",
                    help="also write <video>_journal.mp4: H.264, 720p (480p if needed), no bigger than "
                         "--journal-mb, for journal Supporting Information")
@@ -152,6 +166,9 @@ def main():
         width=args.width,
         height=args.height,
         clean=args.clean,
+        fleshed=args.fleshed,
+        ribs=args.ribs,
+        spines=args.spines,
     )
 
     outdir = args.outdir or TEST_VIDEOS_DIR
