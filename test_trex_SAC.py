@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 from viz_extras import (
     tune_force_scale, set_vis_flags, update_trackway_colors,
     decorate_scene, draw_readouts, clear_trails, update_scene_for, clean_scene, flesh_out, add_ribs, add_spines,
+    add_gastralia,
 )
 from trex_env import TRexEnv, SUBSTEPS_PER_STEP, uses_position_control, gaze_settings, head_settings, HEAD_RAMP
 from config import (
@@ -64,7 +65,8 @@ class RenderConfig:
     fleshed: bool = False     # trunk drawn as solid bodies instead of bare ribs (see viz_extras.flesh_out)
     ribs: str = ""            # fuller rib cage, three ribs a side per trunk segment: "smooth" or "blocky" (see
                               # viz_extras.add_ribs); "" = the model's own ribs
-    spines: bool = False      # neural spines, chevrons and cervical ribs as slabs (see viz_extras.add_spines)
+    spines: bool = False      # neural arches and spines, chevrons and cervical ribs as blocks (see viz_extras.add_spines)
+    gastralia: bool = False   # pseudo-gastralia under the belly, blocky with ribs="blocky" (see viz_extras.add_gastralia)
 
 def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models")):
     """Find the replay buffer saved with resume_path: first the one beside it
@@ -109,6 +111,7 @@ def find_matching_buffer(resume_path, search_dirs=("saved_models", "best_models"
 def get_run_tag():
     """Build a tag like '95529-7358fa7' from SLURM job id + short git commit, with '-straight' added
     for the straight-trackway model so its checkpoints and logs can't be confused with curved runs,
+    '-sue' for the body with Sue's proportions (model_building/build_sue_body.py; '-sue-straight' on the straight trackway),
     '-wideneck' / '-neck20' / '-skull25' for the wider-neck bodies (render.sh picks each one's XML from the name), and e.g. '-face8h3b40' for head-aiming runs (target 8 steps ahead, each kept 3 steps, lock-on
     bonus 40) or '-head4a40s8' for steady-head runs (target 4 m ahead, aim 40, steadiness 8;
     '-headp4a80s8' when the head locks onto the print 4 ahead, '...s8r16-24' when the head terms phase in
@@ -121,7 +124,8 @@ def get_run_tag():
         ).decode().strip()
     except Exception:
         commit = "nogit"
-    trackway = "-straight" if "straight" in os.path.basename(XML_PATH) else ""
+    trackway = "-sue" if "sue" in os.path.basename(XML_PATH) else ""   # Sue's proportions (build_sue_body.py)
+    trackway += "-straight" if "straight" in os.path.basename(XML_PATH) else ""
     trackway += "-wideneck" if "wideneck" in os.path.basename(XML_PATH) else ""
     trackway += "-neck20" if "neck20" in os.path.basename(XML_PATH) else ""
     trackway += "-skull25" if "skull25" in os.path.basename(XML_PATH) else ""
@@ -191,7 +195,9 @@ def render_frame(renderer, env, camera, viz):
     if viz.ribs:
         add_ribs(renderer, env, blocky=(viz.ribs == "blocky"))   # adds capsules or boxes -> after update_scene
     if viz.spines:
-        add_spines(renderer, env)              # adds boxes -> after update_scene
+        add_spines(renderer, env)              # adds blocks -> after update_scene
+    if viz.gastralia:
+        add_gastralia(renderer, env, blocky=(viz.ribs == "blocky"))   # adds capsules or boxes -> after update_scene
     if "trail" in feats:
         decorate_scene(renderer, env)          # adds ribbon/dot -> after update_scene
     frame = renderer.render()
@@ -811,7 +817,7 @@ def generate_multi_camera_videos(model_path, viz=None, output_dir=None):
     saved = []
     for camera_name in viz.cameras:
         ribs = {"smooth": "_ribs", "blocky": "_blockyribs"}.get(viz.ribs, "")
-        video_path = os.path.join(output_dir, f"{tag}_{camera_name}{ribs}{'_spines' if viz.spines else ''}{'_fleshed' if viz.fleshed else ''}"
+        video_path = os.path.join(output_dir, f"{tag}_{camera_name}{ribs}{'_spines' if viz.spines else ''}{'_gastralia' if viz.gastralia else ''}{'_fleshed' if viz.fleshed else ''}"
                                               f"{'_clean' if viz.clean else ''}.mp4")
         if record_policy_video(model, video_path, camera_name, viz):
             print(f"Saved {video_path}", flush=True)

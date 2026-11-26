@@ -1,0 +1,360 @@
+<!-- Derived from trexml_GOLD22.xml: segment masses rescaled to 7500 kg (Hutchinson et al. 2007 Table 3 fractions,
+     split within each segment by bone-mesh volume), motor gears scaled by 6.186 (mass ratio). -->
+<!-- Joint-angle (PD) control. Max torque = max(mass-ratio-scaled gear, 2.0 x static load); tail4/tail5 newly powered.
+     kp = max torque / min(0.3 rad, half joint range); kv = 1.0 x critical damping at the reference pose.
+     integrator=implicitfast: joint chains have tiny effective inertias, so explicit RK4 cannot integrate this damping stably. -->
+<!-- Sue (FMNH PR 2081) variant of trexml_GOLD22_7500kg_pd.xml, written by model_building/build_sue_body.py:
+     trunk stretched x1.457 front to back about torso3's joint (shoulder 2.77 m ahead of the hips, Hutchinson
+     et al. 2011 Table 3), forelimbs +0.709 m, neck and head +0.844 m; segment masses from their
+     Tables 4-5 (Sue, minimal model), 9455 kg; strength by build_pd_body.py's rule. -->
+<mujoco model="t-rex">
+  <compiler angle="radian" meshdir="stl/"/>
+
+  <option timestep="0.005" tolerance="1e-06" integrator="implicitfast" jacobian="dense" iterations="150" noslip_iterations="10"/>
+
+  <visual>
+    <global offwidth="1920" offheight="1080"/>
+    <map znear="0.001"/>
+  </visual>
+
+  <default>
+    <joint limited="true" armature="0.01" damping="0.01"/>
+    <geom friction="1 0.5 0.1"/>
+  </default>
+
+  <asset>
+    <texture type="2d" name="checker_tex" builtin="checker" rgb1="0.5 0.7 1" rgb2="0.5 0.7 1" width="256" height="256"/>
+    <material name="checker_mat" texture="checker_tex" texuniform="true"/>
+    <mesh name="femurL" content_type="model/stl" file="femurL.stl"/>
+    <mesh name="femurR" content_type="model/stl" file="femurR.stl"/>
+    <mesh name="HIPS" content_type="model/stl" file="HIPS.stl"/>
+    <mesh name="metatarsalL" content_type="model/stl" file="metatarsalL.stl"/>
+    <mesh name="metatarsalR" content_type="model/stl" file="metatarsalR.stl"/>
+    <mesh name="neck1" content_type="model/stl" file="neck1.stl"/>
+    <mesh name="neck2" content_type="model/stl" file="neck2.stl"/>
+    <mesh name="neck3" content_type="model/stl" file="neck3.stl"/>
+    <mesh name="ARMS" content_type="model/stl" file="ARMS.stl"/>
+    <mesh name="skull" content_type="model/stl" file="skull.stl"/>
+    <mesh name="tail1" content_type="model/stl" file="tail1.stl"/>
+    <mesh name="tail2" content_type="model/stl" file="tail2.stl"/>
+    <mesh name="tail3" content_type="model/stl" file="tail3.stl"/>
+    <mesh name="tail4" content_type="model/stl" file="tail4.stl"/>
+    <mesh name="tail5" content_type="model/stl" file="tail5.stl"/>
+    <mesh name="tail6" content_type="model/stl" file="tail6.stl"/>
+    <mesh name="tibiaL" content_type="model/stl" file="tibiaL.stl"/>
+    <mesh name="tibiaR" content_type="model/stl" file="tibiaR.stl"/>
+    <mesh name="toe_2_1_L" content_type="model/stl" file="toe_2_1_L.stl"/>
+    <mesh name="toe_2_1_R" content_type="model/stl" file="toe_2_1_R.stl"/>
+    <mesh name="toe_3_1_L" content_type="model/stl" file="toe_3_1_L.stl"/>
+    <mesh name="toe_3_1_R" content_type="model/stl" file="toe_3_1_R.stl"/>
+    <mesh name="toe_4_1_R" content_type="model/stl" file="toe_4_1_R.stl"/>
+    <mesh name="toe_4_1_L" content_type="model/stl" file="toe_4_1_L.stl"/>
+    <mesh name="torso1" content_type="model/stl" file="torso1.stl" scale="1.4569 1 1"/>
+    <mesh name="torso2" content_type="model/stl" file="torso2.stl" scale="1.4569 1 1"/>
+    <mesh name="torso3" content_type="model/stl" file="torso3.stl" scale="1.4569 1 1"/>
+    <mesh name="footprint1" content_type="model/stl" file="footprint1.stl"/>
+    <mesh name="footprint2" content_type="model/stl" file="footprint2.stl"/>
+    <mesh name="footprint3" content_type="model/stl" file="footprint3.stl"/>
+    <mesh name="footprint4" content_type="model/stl" file="footprint4.stl"/>
+    <mesh name="footprint5" content_type="model/stl" file="footprint5.stl"/>
+    <mesh name="footprint6" content_type="model/stl" file="footprint6.stl"/>
+    <mesh name="footprint7" content_type="model/stl" file="footprint7.stl"/>
+    <mesh name="footprint8" content_type="model/stl" file="footprint8.stl"/>
+    <mesh name="footprint9" content_type="model/stl" file="footprint9.stl"/>
+    <mesh name="footprint10" content_type="model/stl" file="footprint10.stl"/>
+    <mesh name="footprint11" content_type="model/stl" file="footprint11.stl"/>
+    <mesh name="footprint12" content_type="model/stl" file="footprint12.stl"/>
+    <mesh name="footprint13" content_type="model/stl" file="footprint13.stl"/>
+    <mesh name="footprint14" content_type="model/stl" file="footprint14.stl"/>
+    <mesh name="footprint15" content_type="model/stl" file="footprint15.stl"/>
+    <mesh name="footprint16" content_type="model/stl" file="footprint16.stl"/>
+    <mesh name="footprint17" content_type="model/stl" file="footprint17.stl"/>
+    <mesh name="footprint18" content_type="model/stl" file="footprint18.stl"/>
+
+    <mesh name="grid_marks" content_type="model/stl" file="grid_marks.stl"/>
+  </asset>
+
+  <worldbody>
+    <geom name="floor" size="50 50 1" type="plane" friction="1.9 0.4 0.15" material="checker_mat"/>
+    <geom name="footprint1" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint1"/>
+    <geom name="footprint2" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint2"/>
+    <geom name="footprint3" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint3"/>
+    <geom name="footprint4" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint4"/>
+    <geom name="footprint5" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint5"/>
+    <geom name="footprint6" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint6"/>
+    <geom name="footprint7" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint7"/>
+    <geom name="footprint8" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint8"/>
+    <geom name="footprint9" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint9"/>
+    <geom name="footprint10" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint10"/>
+    <geom name="footprint11" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint11"/>
+    <geom name="footprint12" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint12"/>
+    <geom name="footprint13" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint13"/>
+    <geom name="footprint14" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint14"/>
+    <geom name="footprint15" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint15"/>
+    <geom name="footprint16" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint16"/>
+    <geom name="footprint17" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint17"/>
+    <geom name="footprint18" type="mesh" contype="1" conaffinity="1" rgba="0.8 0.2 0.2 0.5" mesh="footprint18"/>
+
+
+
+
+    <geom name="grid_marks" type="mesh" contype="0" conaffinity="0" rgba="0.8 0.2 0.2 0.5" mesh="grid_marks"/>
+    
+    <!-- <site name="target" pos="10 0 2.1" size="0.1" rgba="1 0 0 1"/> -->
+    
+    <camera name="diagonal" pos="7 -13 1.85"    quat="0.707107 0.707107 0 0"/>
+    <camera name="front" pos="25 0 0.5"        quat="0.5 0.5 0.5 0.5"/>
+    <camera name="diag_front" pos="9.5 1 2.5"  quat="0.5 0.5 0.5 0.5"/>
+
+    <camera name="foot" pos="5.56 -1.25 0.85" xyaxes="1 0 0 0 0.5736 0.8192"/>
+    
+    <camera name="top" mode="targetbody" target="HIPS" pos="0 0 10" quat="1 0 0 0"/>
+    <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/>
+    <camera name="fixed_track_middle" mode="targetbody" target="HIPS" pos="6.5 -13 1.87"/>
+    <camera name="fixed_track_furthest" mode="targetbody" target="HIPS" pos="9 -13 1.5"/>
+    
+    
+    <light pos="-0.5 0.5 3" dir="0 0 -1" directional="true"/>
+    
+    <body name="HIPS" pos="0 0 3">
+      <inertial pos="-0.648248 0.000146393 0.0661742" quat="0.7062 -0.1094 -0.113724 0.690203" mass="3839.532" diaginertia="1157.24 950.186 376.212"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+      <joint name="root" type="free" limited="false" actuatorfrclimited="false" frictionloss="0.1"/>
+      <geom name="HIPS" type="mesh" mass="150" mesh="HIPS" pos="0 0 -3"/>
+      <camera name="track" target="HIPS" pos="0 -12 3.3" quat="0.707107 0.707107 0 0"/>
+      <camera name="follow_close" target="HIPS" pos="-3 -9 1.82" quat="0.707107 0.707107 0 0"/>
+      <!-- <camera name="fixed_track" mode="targetbody" target="HIPS" pos="3 -13 1.5"/> -->
+      <!-- <site name="hips_site" pos="0 0 0" size="0.01" rgba="1 0 0 0"/> -->
+
+      <body name="torso3" pos="0 0 -3">
+      <inertial pos="0.470678 0.00853259 3.41097" quat="0.967481 0.0854894 -0.230457 0.0596708" mass="217.885" diaginertia="15.2921 12.0117 9.08344"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+        <joint name="torso3_joint1" pos="-0.1468 0 3.68" axis="0 0 1" range="-.1 .1"/>
+        <joint name="torso3_joint2" pos="-0.1468 0 3.68" axis="0 1 0" range="-.4 0"/>
+        <geom name="torso3" type="mesh" mesh="torso3" pos="0.067073 0 0"/>
+        <!-- <geom name="torso3_sphere" size="0.2" pos=".6 0 2.32" mass="15" rgba="0 0 0 0"/> -->
+        <!-- <site name="torso3_site" pos="-0.1468 0 3.68" size="0.1"/> -->
+        <body name="torso2">
+      <inertial pos="1.28751 0.0432769 3.24154" quat="0.994972 0.0956106 0.0297814 -0.00162747" mass="587.098" diaginertia="107.527 65.2443 52.7124"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+          <joint name="torso2_joint1" pos="0.795523 0 3.75" axis="0 0 1" range="-.1 .1"/>
+          <joint name="torso2_joint2" pos="0.795523 0 3.75" axis="0 1 0" range="-.5 0"/>
+          <geom name="torso2" type="mesh" mesh="torso2" pos="0.067073 0 0"/>
+          <!-- <geom name="torso2_sphere" size="0.2" pos=".95 0 2.06" mass="15" rgba="0 0 0 0"/> -->
+          <!-- <site name="torso2_site" pos="0.5 0 3.75" size="0.1"/> -->
+          <body name="torso1">
+      <inertial pos="2.08246 0.000736363 3.07205" quat="0.995098 0.0280443 0.0944586 -0.00837865" mass="915.485" diaginertia="219.13 132.954 99.5023"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+            <joint name="torso1_joint1" pos="1.71337 0 3.682" axis="0 0 1" range="-.1 .1"/>
+            <joint name="torso1_joint2" pos="1.71337 0 3.682" axis="0 1 0" range="-.4 0"/>
+            <geom name="torso1" type="mesh" mesh="torso1" pos="0.067073 0 0"/>
+            <!-- <geom name="torso1_sphere" size="0.2" pos="1.26 0 2.25" mass="15" rgba="0 0 0 0"/> -->
+            <!-- <site name="torso1_site" pos="1.13 0 3.682" size="0.1"/> -->
+            <body name="ARMS">
+      <inertial pos="2.40969 -0.0198204 2.70057" quat="0.754235 0.631452 -0.135704 0.118246" mass="11.000" diaginertia="2.71517 1.71183 1.56468"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <geom name="ARMS" type="mesh" friction="1.9 0.4 0.15" mass="20" mesh="ARMS" pos="0.709405 0 0"/>
+            </body>
+            <body name="neck3">
+      <inertial pos="2.92124 0.00116303 3.46428" quat="0.517247 0.48111 0.500713 0.500276" mass="187.252" diaginertia="3.97317 3.52 0.694431"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <joint name="neck3_joint1" pos="2.5438 0 3.445" axis="0 0 1" range="-.15 .15"/>
+              <joint name="neck3_joint2" pos="2.5438 0 3.445" axis="0 1 0" range="-.75 .1"/>
+              <geom name="neck3" type="mesh" friction="1.9 0.4 0.15" mesh="neck3" pos="0.843804 0 0"/>
+              <!-- <site name="neck3_site" pos="1.7 0 3.445" size="0.1"/> -->
+              <body name="neck2">
+      <inertial pos="3.45661 0.000740109 3.67759" quat="0.648662 0.292648 0.299689 0.635438" mass="185.873" diaginertia="3.93183 3.52424 0.646905"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+                <joint name="neck2_joint1" pos="3.2338 0 3.445" axis="0 0 1" range="-.15 0.15"/>
+                <joint name="neck2_joint2" pos="3.2338 0 3.445" axis="0 1 0" range="-.75 0.75"/>
+                <geom name="neck2" type="mesh" friction="1.9 0.4 0.15" mesh="neck2" pos="0.843804 0 0"/>
+                <!-- <site name="neck2_site" pos="2.39 0 3.445" size="0.1"/> -->
+                <body name="neck1">
+      <inertial pos="3.96822 0.00053139 3.83768" quat="0.342986 0.610581 0.634262 0.327511" mass="130.875" diaginertia="1.77383 1.62711 0.329502"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+                  <joint name="neck1_joint1" pos="3.7438 0 3.83" axis="0 0 1" range="-.15 0.15"/>
+                  <joint name="neck1_joint2" pos="3.7438 0 3.83" axis="0 1 0" range="-.75 0.325"/>
+                  <!-- <geom name="neck1_joint3" size="0.05" pos="2.9 0 3.83" mass="5"/> -->
+                  <geom type="mesh" friction="1.9 0.4 0.15" mesh="neck1" pos="0.843804 0 0"/>
+                  <!-- <site name="neck1_site" pos="2.9 0 3.83" size="0.01"/> -->
+                  <body name="skull">
+      <inertial pos="4.70196 -0.0463594 3.50079" quat="0.367618 0.60775 0.607806 0.355061" mass="392.000" diaginertia="61.1576 55.0987 30.0941"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+                    <joint name="skull_joint1" pos="4.1778 0 3.69" axis="0 0 1" range="-.15 .15"/>
+                    <joint name="skull_joint2" pos="4.1778 0 3.69" axis="0 1 0" range="-.25 .625"/>
+                    <geom name="skull" type="mesh" friction="1.9 0.4 0.15" mesh="skull" mass="100" pos="0.843804 0 0"/>
+                    <!-- <site name="skull_site" pos="3.334 0 3.69" size="0.01"/> -->
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="tail1" pos="0 0 -3">
+      <inertial pos="-1.93429 0.000164406 3.31821" quat="0.54685 0.449672 0.468202 0.528714" mass="135.457" diaginertia="2.87416 2.54634 0.502347"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+        <joint name="tail1_joint1" pos="-1.5 0 3.3" axis="0 1 0" range="-0.36 0.36"/>
+        <joint name="tail1_joint2" pos="-1.5 0 3.3" axis="0 0 1" range="-0.5 0.5"/>
+        <geom name="tail1" type="mesh" friction="1.9 0.4 0.15" mesh="tail1" mass="100"/>
+        <!-- <site name="tail1_site" pos="-1.45 0 3.306" size="0.1"/> -->
+        <body name="tail2">
+      <inertial pos="-2.74029 0.000170586 3.24801" quat="0.540869 0.456975 0.475135 0.522381" mass="203.187" diaginertia="8.91715 8.42503 0.753916"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+          <joint name="tail2_joint1" pos="-2.29 0 3.25" axis="0 1 0" range="-0.36 0.36"/>
+          <joint name="tail2_joint2" pos="-2.29 0 3.25" axis="0 0 1" range="-0.5 0.5"/>
+          <geom name="tail2" type="mesh" friction="1.9 0.4 0.15" mesh="tail2" mass="100"/>
+          <!-- <site name="tail2_site" pos="-2.16 0 3.081" size="0.1"/> -->
+          <body name="tail3">
+      <inertial pos="-3.61035 0.000170592 3.2268" quat="0.50932 0.489501 0.508808 0.492033" mass="203.187" diaginertia="8.91714 8.42502 0.753916"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+            <joint name="tail3_joint1" pos="-3.2 0 3.17" axis="0 1 0" range="-0.36 0.36"/>
+            <joint name="tail3_joint2" pos="-3.2 0 3.17" axis="0 0 1" range="-0.5 0.5"/>
+            <geom name="tail3" type="mesh" friction="1.9 0.4 0.15" mesh="tail3" mass="100"/>
+            <!-- <site name="tail3_site" pos="-2.9 0 2.935" size="0.1"/> -->
+            <body name="tail4">
+      <inertial pos="-4.61678 0.000170604 3.27316" quat="0.516521 0.482437 0.501496 0.49896" mass="203.187" diaginertia="8.91715 8.42502 0.753915"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <joint name="tail4_joint1" pos="-4.1 0 3.195" axis="0 1 0" range="-0.36 0.36"/>
+              <joint name="tail4_joint2" pos="-4.1 0 3.195" axis="0 0 1" range="-0.36 0.36"/>
+              <geom name="tail4" type="mesh" friction="1.9 0.4 0.15" mesh="tail4"/>
+              <!-- <site name="tail4_site" pos="-3.733 0 2.788" size="0.1"/> -->
+              <body name="tail5">
+      <inertial pos="-5.63113 0.000170591 3.23331" quat="0.549221 0.447627 0.465456 0.530413" mass="203.187" diaginertia="8.91713 8.42501 0.753914"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+                <joint name="tail5_joint1" pos="-5.168 0 3.2" axis="0 1 0" range="-0.36 0.36"/>
+                <joint name="tail5_joint2" pos="-5.168 0 3.2" axis="0 0 1" range="-0.36 0.36"/>
+                <geom name="tail5" type="mesh" friction="1.9 0.4 0.15" mesh="tail5"/>
+                <!-- <site name="tail5_site" pos="-4.5 0 2.77" size="0.1"/> -->
+                <body name="tail6">
+      <inertial pos="-6.70645 -0.00209183 2.92536" quat="0.537658 0.420527 0.361262 0.635272" mass="222.795" diaginertia="22.9451 22.5332 0.630526"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+                  <geom name="tail6" type="mesh" friction="1.9 0.4 0.15" mesh="tail6"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="femurL" pos="0 0 -3">
+      <inertial pos="-0.494809 0.55 2.63288" quat="0.704416 -0.0616284 -0.0616284 0.704416" mass="643.500" diaginertia="91.6233 91.6233 4.26279"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+        <joint name="femurL_hip_joint1" pos="-0.65 0.5 3.1" axis="1 0 0" range="-0.5 0.5"/>
+        <joint name="femurL_hip_joint2" pos="-0.65 0.5 3.1" axis="0 1 0" range="-1.57 1.57"/>
+        <geom name="femurL" type="mesh" friction="1.9 0.4 0.15" mesh="femurL"/>
+        <!-- <site name="femurL_hip_site" pos="-0.532 0.5 3" size="0.2"/> -->
+        <body name="tibiaL">
+      <inertial pos="-0.495001 0.5 1.40688" quat="0.991645 0.00831979 0.0867577 0.0950956" mass="203.500" diaginertia="20.8866 20.8866 1.34602"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+          <joint name="tibiaL_knee_joint" pos="-0.4 0.5 1.9" axis="0 1 0" range="0.25 1.57"/>
+          <geom name="tibiaL" type="mesh" friction="1.9 0.4 0.15" mesh="tibiaL"/>
+          <!-- <site name="tibiaL_knee_site" pos="-0.399 0.5 1.948" size="0.2"/> -->
+          <body name="metatarsalL">
+      <inertial pos="-0.517259 0.508293 0.444309" quat="0.994949 0.000294968 -0.100351 -0.00255291" mass="37.208" diaginertia="2.12297 1.92579 0.358455"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+            <joint name="metatarsalL_joint" pos="-0.6 0.5 0.8" axis="0 1 0" range="-1 0"/>
+            <geom name="metatarsalL_w" size="0.05" pos="-.55 0.5 0.1" mass="5" rgba="0 255 0 1"/>
+            <geom name="metatarsalL_k" size="0.05" pos="-.7 0.5 0.77" mass="5" rgba="0 255 0 1"/>
+            <geom name="metatarsalL" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalL" />
+            <!-- <site name="metatarsalL_site" pos="-0.612 0.5 0.811" size="0.15"/> -->
+
+
+            <body name="toe_3_1_L">
+      <inertial pos="-0.116232 0.524721 0.15099" quat="0.492563 0.502428 0.496024 0.50883" mass="8.759" diaginertia="0.335311 0.32264 0.0190679"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <joint name="toe_3_1_L" pos="-0.36 0.53 0.2" axis="0 1 0" range="0 .6"/>
+              <geom name="toe_3_1_L" type="mesh" friction="1.9 0.4 0.15" mesh="toe_3_1_L"/>
+              <geom name="toe_3_1_L_z" size="0.05" pos="-0.36 0.53 0.08" mass="5" rgba="0 255 0 1"/>
+              <geom name="toe_3_1_L_w" size="0.05" pos="0.21 0.53 0.14" mass="5" rgba="0 255 0 1"/>
+            </body>
+              <!-- <site name="toe_3_1_L_site" pos="-0.23 0.03 0.0166"/> -->
+            <body name="toe_2_1_L">
+      <inertial pos="-0.175553 0.280094 0.15948" quat="0.596661 0.638509 0.389063 0.29143" mass="8.001" diaginertia="0.174101 0.170552 0.0136606"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <joint name="toe_2_1_L" pos="-0.35 0.3895 0.2" axis="0 1 0" range="0 .6"/>
+              <geom name="toe_2_1_L" type="mesh" friction="1.9 0.4 0.15" mesh="toe_2_1_L"/>
+              <geom name="toe_2_1_L_z" size="0.05" pos="-0.06 0.16 0.14" mass="5" rgba="0 255 0 1"/>
+              <geom name="toe_2_1_L_w" size="0.05" pos="-0.35 0.3895 0.2" mass="5" rgba="0 255 0 1"/>
+              <!-- <site name="toe_2_1_L_site" pos="-0.35 0.3895 0.1677"/> -->
+            </body>
+            <body name="toe_4_1_L">
+      <inertial pos="-0.175868 0.749537 0.164952" quat="0.256593 0.434391 0.596476 0.624244" mass="7.532" diaginertia="0.192104 0.187761 0.0121345"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <joint name="toe_4_1_L" pos="-0.297 0.64 0.2" axis="0 1 0" range="0 .6"/>
+              <geom name="toe_4_1_L" type="mesh" friction="1.9 0.4 0.15" mass="5" mesh="toe_4_1_L"/>
+              <geom name="toe_4_1_L_z" size="0.05" pos="-0.297 0.64 0.2" mass="5" rgba="0 255 0 1"/>
+              <geom name="toe_4_1_L_w" size="0.05" pos="0.05 0.88 0.16" mass="5" rgba="0 255 0 1"/>
+              <!-- <site name="toe_4_1_L_site" pos="-0.343 0.6307 0.157"/> --> 
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="femurR" pos="0 0 -3">
+      <inertial pos="-0.483934 -0.5 2.59803" quat="0.704416 -0.0616284 -0.0616284 0.704416" mass="643.500" diaginertia="92.0955 92.0944 4.21198"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+        <joint name="femurR_hip_joint1" pos="-0.65 -0.5 3.1" axis="1 0 0" range="-0.5 0.5"/>
+        <joint name="femurR_hip_joint2" pos="-0.65 -0.5 3.1" axis="0 1 0" range="-1.57 1.57"/>
+        <geom name="femurR" type="mesh" friction="1.9 0.4 0.15" mesh="femurR"/>
+        <!-- <site name="femurR_hip_site" pos="-0.4454 -0.5 3" size="0.2"/> -->
+        <body name="tibiaR">
+      <inertial pos="-0.480493 -0.5 1.36234" quat="0.996195 0 0.0871556 0" mass="203.500" diaginertia="20.8866 20.8866 1.34602"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+          <joint name="tibiaR_knee_joint" pos="-0.4 -0.5 1.9" axis="0 1 0" range="0.25 1.57"/>
+          <geom name="tibiaR" type="mesh" friction="1.9 0.4 0.15" mesh="tibiaR"/>
+          <!-- <site name="tibiaR_knee_site" pos="-0.385 -0.5 1.904" size="0.2"/> -->
+          <body name="metatarsalR">
+      <inertial pos="-0.513528 -0.5 0.415006" quat="0.99486 0 -0.101259 0" mass="37.208" diaginertia="2.12201 1.93015 0.358955"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+            <joint name="metatarsalR_joint" pos="-0.6 -0.5 0.8" axis="0 1 0" range="-1 0"/>
+            <geom name="metatarsalR" type="mesh" friction="1.9 0.4 0.15" mesh="metatarsalR"/>
+            <geom name="metatarsalR_w" size="0.05" pos="-.55 -0.5 0.05" mass="5" rgba="1 0 0 0.5"/>
+            <geom name="metatarsalR_k" size="0.05" pos="-.72 -0.5 0.77" mass="5" rgba="1 0 0 0.5"/>
+            <!-- <site name="metatarsalR_site" pos="-0.559 -0.5 0.79" size="0.05"/> -->
+            <body name="toe_2_1_R">
+      <inertial pos="-0.137929 -0.313857 0.120504" quat="0.34424 0.368668 0.645571 0.573428" mass="7.467" diaginertia="0.208988 0.205336 0.010226"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <joint name="toe_2_1_R" pos="-0.342 -0.41 0.14" axis="0 1 0" range="0 .6"/>
+              <geom name="toe_2_1_R" type="mesh" mesh="toe_2_1_R"/>
+              <geom name="toe_2_1_R_x" size="0.05" pos="-0.342 -0.41 0.14" mass="5" rgba="1 0 0 0.5"/>
+              <geom name="toe_2_1_R_w" size="0.05" pos="0.09 -0.18 0.09" mass="5" rgba="1 0 0 0.5"/>
+              <!-- <site name="toe_2_1_R_site" pos="-0.342 -0.509 0.118"/> -->
+            </body>
+            <body name="toe_3_1_R">
+      <inertial pos="-0.0836354 -0.531514 0.118371" quat="0.496353 0.503446 0.498321 0.501849" mass="9.514" diaginertia="0.328701 0.316603 0.0200175"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <joint name="toe_3_1_R" pos="-0.33 -0.53 0.15" axis="0 1 0" range="0 .6"/>
+              <geom name="toe_3_1_R" type="mesh" mesh="toe_3_1_R"/>
+              <geom name="toe_3_1_R_x" size="0.05" pos="-0.33 -0.53 0.05" mass="5" rgba="1 0 0 0.5"/>
+              <geom name="toe_3_1_R_w" size="0.05" pos="0.21 -0.53 0.1" mass="5" rgba="1 0 0 0.5"/>
+              <!-- <site name="toe_3_1_R_site" pos="-0.368 -0.652 0.166"/> -->
+            </body>
+            <body name="toe_4_1_R">
+      <inertial pos="-0.12814 -0.739769 0.115346" quat="0.589198 0.631822 0.368554 0.343241" mass="7.312" diaginertia="0.185886 0.180798 0.0107358"/>   <!-- Sue: Hutchinson et al. 2011 Tables 4-5, minimal model -->
+              <joint name="toe_4_1_R" pos="-0.3 -0.64 0.14" axis="0 1 0" range="0 .6"/>
+              <geom name="toe_4_1_R" type="mesh" mass="5" mesh="toe_4_1_R"/>
+              <geom name="toe_4_1_R_x" size="0.05" pos="-0.3 -0.64 0.1" mass="5" rgba="1 0 0 0.5"/>
+              <geom name="toe_4_1_R_w" size="0.05" pos="0.09 -0.86 0.09" mass="5" rgba="1 0 0 0.5"/>
+              <!-- <site name="toe_4_1_R_site" pos="-0.336 -0.761 0.167"/> -->
+            </body>
+            </body>
+          </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+   <general name="dummy_root_x" joint="root" gear="0"/>
+   <position name="torso3_joint1" joint="torso3_joint1" kp="155969" kv="116483" ctrlrange="-0.1 0.1" forcerange="-15596.9 15596.9"/>
+   <position name="torso3_joint2" joint="torso3_joint2" kp="660128" kv="242685" ctrlrange="-0.4 0" forcerange="-132026 132026"/>
+   <position name="torso2_joint1" joint="torso2_joint1" kp="389940" kv="133149" ctrlrange="-0.1 0.1" forcerange="-38994 38994"/>
+   <position name="torso2_joint2" joint="torso2_joint2" kp="339347" kv="127867" ctrlrange="-0.5 0" forcerange="-84836.7 84836.7"/>
+   <position name="torso1_joint1" joint="torso1_joint1" kp="311950" kv="81304.9" ctrlrange="-0.1 0.1" forcerange="-31195 31195"/>
+   <position name="torso1_joint2" joint="torso1_joint2" kp="231750" kv="72793" ctrlrange="-0.4 0" forcerange="-46350 46350"/>
+   <position name="neck3_joint1" joint="neck3_joint1" kp="103979" kv="31131.5" ctrlrange="-0.15 0.15" forcerange="-15596.9 15596.9"/>
+   <position name="neck3_joint2" joint="neck3_joint2" kp="83238.7" kv="28122.1" ctrlrange="-0.75 0.1" forcerange="-24971.6 24971.6"/>
+   <position name="neck2_joint1" joint="neck2_joint1" kp="103979" kv="20174.3" ctrlrange="-0.15 0.15" forcerange="-15596.9 15596.9"/>
+   <position name="neck2_joint2" joint="neck2_joint2" kp="51989.5" kv="14586.3" ctrlrange="-0.75 0.75" forcerange="-15596.9 15596.9"/>
+   <position name="neck1_joint1" joint="neck1_joint1" kp="103979" kv="13184.7" ctrlrange="-0.15 0.15" forcerange="-15596.9 15596.9"/>
+   <position name="neck1_joint2" joint="neck1_joint2" kp="51989.5" kv="9906.34" ctrlrange="-0.75 0.325" forcerange="-15596.9 15596.9"/>
+   <position name="skull_joint1" joint="skull_joint1" kp="103979" kv="8105.16" ctrlrange="-0.15 0.15" forcerange="-15596.9 15596.9"/>
+   <position name="skull_joint2" joint="skull_joint2" kp="51989.5" kv="6167.18" ctrlrange="-0.25 0.625" forcerange="-15596.9 15596.9"/>
+   <position name="tail1_joint1" joint="tail1_joint1" kp="220548" kv="106344" ctrlrange="-0.36 0.36" forcerange="-66164.3 66164.3"/>
+   <position name="tail1_joint2" joint="tail1_joint2" kp="51989.5" kv="51550.8" ctrlrange="-0.5 0.5" forcerange="-15596.9 15596.9"/>
+   <position name="tail2_joint1" joint="tail2_joint1" kp="163198" kv="73126.2" ctrlrange="-0.36 0.36" forcerange="-48959.3 48959.3"/>
+   <position name="tail2_joint2" joint="tail2_joint2" kp="38995.3" kv="35680.6" ctrlrange="-0.5 0.5" forcerange="-11698.6 11698.6"/>
+   <position name="tail3_joint1" joint="tail3_joint1" kp="107677" kv="43774.5" ctrlrange="-0.36 0.36" forcerange="-32303.2 32303.2"/>
+   <position name="tail3_joint2" joint="tail3_joint2" kp="38995.3" kv="26276.9" ctrlrange="-0.5 0.5" forcerange="-11698.6 11698.6"/>
+   <position name="tail4_joint1" joint="tail4_joint1" kp="65191.6" kv="23416.1" ctrlrange="-0.36 0.36" forcerange="-19557.5 19557.5"/>
+   <position name="tail4_joint2" joint="tail4_joint2" kp="65191.6" kv="23290" ctrlrange="-0.36 0.36" forcerange="-19557.5 19557.5"/>
+   <position name="tail5_joint1" joint="tail5_joint1" kp="28570.7" kv="8416.13" ctrlrange="-0.36 0.36" forcerange="-8571.21 8571.21"/>
+   <position name="tail5_joint2" joint="tail5_joint2" kp="28570.7" kv="8269.74" ctrlrange="-0.36 0.36" forcerange="-8571.21 8571.21"/>
+   <position name="femurL_hip_joint1" joint="femurL_hip_joint1" kp="311325" kv="39734.2" ctrlrange="-0.5 0.5" forcerange="-93397.5 93397.5"/>
+   <position name="femurL_hip_joint2" joint="femurL_hip_joint2" kp="103983" kv="23156.8" ctrlrange="-1.57 1.57" forcerange="-31195 31195"/>
+   <position name="tibiaL_knee_joint" joint="tibiaL_knee_joint" kp="231799" kv="14581" ctrlrange="0.25 1.57" forcerange="-69539.8 69539.8"/>
+   <position name="metatarsalL_joint" joint="metatarsalL_joint" kp="103983" kv="3049.64" ctrlrange="-1 0" forcerange="-31195 31195"/>
+   <position name="toe_3_1_L" joint="toe_3_1_L" kp="51989.5" kv="429.438" ctrlrange="0 0.6" forcerange="-15596.9 15596.9"/>
+   <position name="toe_2_1_L" joint="toe_2_1_L" kp="51989.5" kv="286.523" ctrlrange="0 0.6" forcerange="-15596.9 15596.9"/>
+   <position name="toe_4_1_L" joint="toe_4_1_L" kp="51989.5" kv="238.17" ctrlrange="0 0.6" forcerange="-15596.9 15596.9"/>
+   <position name="femurR_hip_joint1" joint="femurR_hip_joint1" kp="309222" kv="40602.7" ctrlrange="-0.5 0.5" forcerange="-92766.6 92766.6"/>
+   <position name="femurR_hip_joint2" joint="femurR_hip_joint2" kp="103983" kv="23771.2" ctrlrange="-1.57 1.57" forcerange="-31195 31195"/>
+   <position name="tibiaR_knee_joint" joint="tibiaR_knee_joint" kp="221553" kv="14743.4" ctrlrange="0.25 1.57" forcerange="-66465.9 66465.9"/>
+   <position name="metatarsalR_joint" joint="metatarsalR_joint" kp="103983" kv="3251.75" ctrlrange="-1 0" forcerange="-31195 31195"/>
+   <position name="toe_2_1_R" joint="toe_2_1_R" kp="51989.5" kv="317.819" ctrlrange="0 0.6" forcerange="-15596.9 15596.9"/>
+   <position name="toe_3_1_R" joint="toe_3_1_R" kp="51989.5" kv="438.75" ctrlrange="0 0.6" forcerange="-15596.9 15596.9"/>
+   <position name="toe_4_1_R" joint="toe_4_1_R" kp="51989.5" kv="278.874" ctrlrange="0 0.6" forcerange="-15596.9 15596.9"/>
+  </actuator>
+</mujoco>

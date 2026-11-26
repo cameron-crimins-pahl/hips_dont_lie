@@ -109,9 +109,16 @@ def build_parser():
                         "for ribs built of 4 cm blocks (files get _blockyribs). Drawing only: the physics and the walk "
                         "are unchanged")
     p.add_argument("--spines", action="store_true",
-                   help="draw neural spines on every vertebra, chevrons under the front of the tail and a pair of short "
-                        "cervical ribs under each neck vertebra, after the Dreadnoughtus model's bones: spines and chevrons as wedge-shaped spikes, cervical ribs as slim rods. "
-                        "Drawing only: the physics and the walk are unchanged. Files get _spines in the name")
+                   help="draw a neural arch and spine on every vertebra, chevrons under the front two-thirds of the tail and a "
+                        "pair of short cervical ribs under each neck vertebra, as flat-faced blocks: spines are plates, low on the "
+                        "neck, tall with a wider top on the trunk, leaning back further and getting lower along the tail; "
+                        "chevrons are slim rods leaning back and widening into a blade. Rough tyrannosaur shapes, not a "
+                        "specimen's measurements. Drawing only: the physics and the walk are unchanged. Files get _spines in the name")
+    p.add_argument("--gastralia", action="store_true",
+                   help="draw pseudo-gastralia: rows of slim belly ribs from the pubic boot forward to the front of the rib "
+                        "cage, each a U across the belly from one flank to the other (blocks with '--ribs blocky', round "
+                        "otherwise). Not a specific specimen's gastral basket. Drawing only: the physics and the walk are "
+                        "unchanged. Files get _gastralia in the name")
     p.add_argument("--journal", action="store_true",
                    help="also write <video>_journal.mp4: H.264, 720p (480p if needed), no bigger than "
                         "--journal-mb, for journal Supporting Information")
@@ -169,6 +176,7 @@ def main():
         fleshed=args.fleshed,
         ribs=args.ribs,
         spines=args.spines,
+        gastralia=args.gastralia,
     )
 
     outdir = args.outdir or TEST_VIDEOS_DIR

@@ -473,8 +473,15 @@ def _rib_cage(model):
     for side, ribs in traced.items():
         ribs.sort(key=lambda t: t[0])
         xs = [t[0] for t in ribs]
+        gap = float(np.mean(np.diff(xs)))                     # between one segment's rib and the next
+        if gap <= 3.5 * RIB_SPACING:                          # the paper's body (0.6 m): three ribs per segment
+            offsets = (-RIB_SPACING, 0.0, RIB_SPACING)
+        else:                                                 # longer segments (the Sue body): one about every
+            n = int(round(gap / RIB_SPACING))                 # RIB_SPACING, evenly spaced, the segment's own in
+            n += 1 - n % 2                                    # the middle (so an odd number)
+            offsets = tuple((np.arange(n) - (n - 1) / 2) * gap / n)
         for x0, C0, r0, body in ribs:
-            for dx in (-RIB_SPACING, 0.0, RIB_SPACING):
+            for dx in offsets:
                 x = x0 + dx
                 if dx == 0.0:
                     C, r = C0, r0
@@ -538,8 +545,72 @@ def add_ribs(renderer, env, blocky=False):
     """Call after update_scene: draw the rib cage of _rib_cage in the bone colour, each rib moving with its trunk
     segment: as chains of capsules, or with blocky=True as blocks (_rib_blocks). The segment's own (thinner) rib is
     hidden inside the middle one."""
+    cage = env.__dict__.get("_rib_cage") or env.__dict__.setdefault("_rib_cage", _rib_cage(env.model))
+    _draw_cage(renderer, env, cage, "_rib_blocks", blocky)
+
+
+# Pseudo-gastralia for videos (--gastralia): the belly ribs of theropods, simplified. Rows of slim rods form the
+# floor of the belly from the pubic boot forward to the front of the rib cage, GASTRAL_SPACING apart. The belly's
+# midline runs straight from the top of the boot to the bottom of the front ribs, so behind the deep front ribs the
+# rows hang below the short rear ones, as the gastral basket does. Each row is a U across the belly: from
+# GASTRAL_RISE up one flank (GASTRAL_WIDTH of the rib cage's half-width out from the midline, narrowing to the boot's
+# width at the boot), down and in to the midline, which it crosses GASTRAL_LEAD ahead of its ends, and up the other
+# flank. Not a reconstruction of any specimen's gastral basket. Drawn like the ribs, as capsules or 4 cm blocks,
+# each row moving with the trunk segment (or the hips) above it.
+GASTRAL_SPACING = 0.12       # m between rows
+GASTRAL_LEAD = 0.10          # m the midline point of a row lies ahead of its ends
+GASTRAL_RISE = 0.45          # m a row's ends rise above the belly's midline
+GASTRAL_WIDTH = 0.85         # its ends' distance from the midline, as a share of the rib cage's half-width there
+GASTRAL_RADIUS = 0.018       # m
+
+
+def _gastral_cage(model, cage):
+    """The rows of pseudo-gastralia, as cage entries (body id, centre line in the body's frame, radii) like
+    _rib_cage's, from the ribs of `cage` and the pubic boot (the lowest part of the HIPS mesh)."""
+    data = mujoco.MjData(model); mujoco.mj_forward(model, data)          # the model's rest pose
+    world = lambda body, P: data.xpos[body] + P @ data.xmat[body].reshape(3, 3).T
+    g = model.geom("HIPS").id; mid = model.geom_dataid[g]
+    V = model.mesh_vert[model.mesh_vertadr[mid]:model.mesh_vertadr[mid] + model.mesh_vertnum[mid]].astype(float)
+    V = data.geom_xpos[g] + V @ data.geom_xmat[g].reshape(3, 3).T
+    boot = V[V[:, 2] < V[:, 2].min() + 0.12]
+    x_boot, w_boot, z_boot = boot[:, 0].max(), max(0.08, np.abs(boot[:, 1]).max()), boot[:, 2].max()
+    ribs = sorted((float(world(b, C)[:, 0].mean()), float(np.abs(C[:, 1]).max()), float(world(b, C)[:, 2].min()))
+                  for b, C, _ in cage)                         # (x, half-width, lowest point) of each rib
+    rx, rw, rz = (np.array(a) for a in zip(*ribs))
+    x_front = rx.max(); z_front = rz[rx >= x_front - 0.2].min()
+    ax, aw = np.r_[x_boot, rx], np.r_[w_boot, GASTRAL_WIDTH * rw]
+    segs = []                                                  # (body, x range of its mesh at rest)
+    for name in RIB_SEGMENTS:
+        gi = model.geom(name).id; mi = model.geom_dataid[gi]
+        P = model.mesh_vert[model.mesh_vertadr[mi]:model.mesh_vertadr[mi] + model.mesh_vertnum[mi]] @ data.geom_xmat[gi].reshape(3, 3).T + data.geom_xpos[gi]
+        segs.append((model.geom_bodyid[gi], P[:, 0].min(), P[:, 0].max()))
+    rear = min(lo for _, lo, _ in segs)
+    out = []
+    for x in np.arange(x_boot + GASTRAL_SPACING / 2, x_front - GASTRAL_SPACING / 2, GASTRAL_SPACING):
+        w = np.interp(x, ax, aw)
+        z_mid = np.interp(x, [x_boot, x_front], [z_boot, z_front])   # the belly's midline
+        z_end = z_mid + GASTRAL_RISE
+        t = np.linspace(0.0, 1.0, 30)[:, None]
+        half = lambda s: ((1 - t) ** 2 * [x, s * w, z_end] + 2 * t * (1 - t) * [x + GASTRAL_LEAD / 2, s * w, z_mid]
+                          + t ** 2 * [x + GASTRAL_LEAD, 0.0, z_mid])
+        C = np.vstack([half(1.0), half(-1.0)[::-1][1:]])          # left end, the midline point, right end
+        body = model.body("HIPS").id if x < rear else min(segs, key=lambda s: 0 if s[1] <= x <= s[2] else min(abs(x - s[1]), abs(x - s[2])))[0]
+        C = (C - data.xpos[body]) @ data.xmat[body].reshape(3, 3)  # into the body's frame
+        out.append((body, C, np.full(len(C), GASTRAL_RADIUS)))
+    return out
+
+
+def add_gastralia(renderer, env, blocky=False):
+    """Call after update_scene: draw _gastral_cage in the bone colour, as capsules or (blocky=True) blocks."""
+    cage = env.__dict__.get("_rib_cage") or env.__dict__.setdefault("_rib_cage", _rib_cage(env.model))
+    rows = env.__dict__.get("_gastral_cage") or env.__dict__.setdefault("_gastral_cage", _gastral_cage(env.model, cage))
+    _draw_cage(renderer, env, rows, "_gastral_blocks", blocky)
+
+
+def _draw_cage(renderer, env, cage, blocks_key, blocky):
+    """Draw cage entries (body, centre line in the body's frame, radii) in the trunk's colour and finish: as chains
+    of capsules, or with blocky=True as _rib_blocks (cached on env under blocks_key)."""
     m, d, scene = env.model, env.data, renderer.scene
-    cage = env.__dict__.get("_rib_cage") or env.__dict__.setdefault("_rib_cage", _rib_cage(m))
     look = next((g for g in scene.geoms[:scene.ngeom]                # copy the trunk mesh's colour and finish
                  if g.objtype == mujoco.mjtObj.mjOBJ_GEOM and g.objid == m.geom(RIB_SEGMENTS[0]).id), None)
     rgba = np.array(look.rgba, np.float32) if look is not None else np.array([0.5, 0.5, 0.5, 1.0], np.float32)
@@ -556,7 +627,7 @@ def add_ribs(renderer, env, blocky=False):
         g.category = mujoco.mjtCatBit.mjCAT_DYNAMIC
 
     if blocky:
-        blocks = env.__dict__.get("_rib_blocks") or env.__dict__.setdefault("_rib_blocks", _rib_blocks(cage))
+        blocks = env.__dict__.get(blocks_key) or env.__dict__.setdefault(blocks_key, _rib_blocks(cage))
         for body, centres, halves in blocks:
             R = d.xmat[body].reshape(3, 3)
             for c, h in zip(d.xpos[body] + centres @ R.T, halves):
@@ -577,23 +648,34 @@ def add_ribs(renderer, env, blocky=False):
             finish(g)
 
 
-# Neural spines, chevrons and cervical ribs for videos (--spines), after the Dreadnoughtus model's hand-made bones,
-# one set per vertebra (per spine wedge on the segment meshes). Spines and chevrons are spikes: wedges as wide as the
-# centrum at the base, narrowing to a ridge. Spines lean back SPINE_LEAN from the vertebra's upright; chevrons hang
-# almost straight down under the front of the tail; each neck vertebra has a pair of short, slim cervical ribs angled
-# back and out from the midline.
+# Neural spines, chevrons and cervical ribs for videos (--spines), one set per vertebra (per spine stub on the segment
+# meshes), as flat-faced blocks like the model's other simplified bones. The shapes follow tyrannosaur vertebrae
+# roughly, not any specimen's measurements: over each stub a neural arch block, square to the backbone, and on it a
+# neural spine, a plate thin from side to side with parallel front and back edges and a flat top. Neck spines are low
+# and stand square to the neck; dorsal spines are tall, lean back a little and end in a wider top (the spine table);
+# tail spines lean back further and get lower toward the tip, where only the arch is left. Chevrons hang under the
+# front of the tail as slim rods leaning back, widening fore and aft into a blade at the lower end. Each neck vertebra
+# has a pair of short, slim cervical ribs angled back and out from the midline. The meshes have no stubs at the joints
+# between segments, so vertebrae are added there, spaced like their neighbours, to keep each row of spines even.
 # Drawn into the scene only, like the ribs: the meshes, and so the physics and the walk, are untouched.
 SPINE_SEGMENTS = {"neck": ("neck1", "neck2", "neck3"), "trunk": ("torso1", "torso2", "torso3"),
                   "tail": ("tail1", "tail2", "tail3", "tail4", "tail5", "tail6")}
-SPINE_LEAN = np.radians(40)  # spines lean back this far from the vertebra's upright (the Dreadnoughtus: 39)
-SPINE_HEIGHT = {"neck": 0.8, "trunk": 2.0, "tail": (1.4, 0.4)}   # x the vertebra's length (tail: first to last)
-CHEVRONS = (1, 12, 1.5, 0.6)  # tail vertebrae 2 to 12 (0-based from the hips) carry chevrons, 1.5 to 0.6 x length
-CHEVRON_LEAN = np.radians(10)
+SPINE_HEIGHT = {"neck": (0.06, 0.09), "trunk": (0.20, 0.32), "tail": (0.28, 0.0)}   # m above the arch, front to back
+SPINE_LEAN = {"neck": (0.0, 0.0), "trunk": (8.0, 12.0), "tail": (25.0, 55.0)}       # degrees back from square to the
+                                                                                    # backbone, front to back
+TAIL_SPINES = 0.8            # tail spines get lower steadily, down to nothing this far along the tail
+SPINE_LENGTH = {"neck": 0.8, "trunk": 0.8, "tail": 0.55}   # a spine's length along the backbone, x the
+                                                            # spacing of the vertebrae there
+SPINE_THICK = 0.05           # m from side to side
+SPINE_TABLE = (1.15, 2.0, 0.04)   # the dorsal spines' top: x the spine's length and thickness, and m tall
+ARCH = (0.08, 0.02)          # neural arch blocks: m from side to side; m longer and taller than the mesh's stub
+CHEVRONS = (0.04, 0.7)       # chevrons from this far along the tail to this far (the second vertebra on)
+CHEVRON_LENGTH = (0.45, 0.12)    # m, first to last
+CHEVRON_LEAN = (30.0, 55.0)      # degrees back from straight down, first to last
+CHEVRON_ROD = (0.05, 0.06)       # m: the rod's length along the tail and width at the top
+CHEVRON_BLADE = (1.4, 2.4)       # the lower end's length along the tail, x the top's, first to last
 NECK_RIB = (1.2, np.radians(25), np.radians(30))   # cervical ribs: x the vertebra's length; out from the midline and
                                                    # down from the neck's line, the rest of the way pointing back
-SPIKE_TIP = 0.35             # a spike's width at its tip, as a fraction of its width at the base (chevrons: a ridge)
-SPINE_TOP = (0.4, 0.75)      # neural spines end blunt, like the Dreadnoughtus's: a flat top this long (x the base's
-                             # length) and this wide (x its width), rather than a sharp ridge
 
 
 def _right_triangles(a, b, c, outward):
@@ -616,15 +698,19 @@ def _right_triangles(a, b, c, outward):
     return out
 
 
-def _spike(base, along, front, length, base_len, width, top=(0.0, SPIKE_TIP), sink=0.02):
-    """A spike: a tapering block on a base `base_len` long (along `front`) and `width` wide, ending `length` along unit
-    vector `along` in a top top[0] x as long and top[1] x as wide (a top 0 long is a sharp ridge), starting `sink`
-    inside the bone it grows from. Returns its faces as right triangles (_right_triangles); the base is inside the
-    bone, so it isn't drawn."""
+def _prism(base, along, front, height, base_len, width, top=(1.0, 1.0), sink=0.02):
+    """A flat-faced block standing on a rectangle `base_len` long (along unit vector `front`) and `width` wide (along y),
+    centred on `base`. Its top face is parallel to the base, `height` above it, and top[0] x as long and top[1] x as
+    wide; the block slants along unit vector `along`, so a leaning block is a parallelogram seen from the side, with a
+    level base and top. It starts `sink` below the base, inside the bone it grows from. Returns its faces as right
+    triangles (_right_triangles); the bottom is inside the bone, so it isn't drawn."""
     side = np.array([0.0, 1.0, 0.0])
+    normal = np.cross(front, side)                            # square to the base, toward `along`
+    normal = normal if normal @ along > 0 else -normal
+    step = along / (along @ normal)                           # along `along`, one unit of height per unit
     corners = lambda c, l, w: [c + s1 * 0.5 * l * front + s2 * 0.5 * w * side for s1, s2 in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
-    FL, FR, BR, BL = corners(base - along * sink, base_len, width)
-    TFL, TFR, TBR, TBL = corners(base + along * length, top[0] * base_len, top[1] * width)
+    FL, FR, BR, BL = corners(base - step * sink, base_len, width)
+    TFL, TFR, TBR, TBL = corners(base + step * height, top[0] * base_len, top[1] * width)
     c = np.mean([FL, FR, BR, BL, TFL, TFR, TBR, TBL], 0)
     quads = [(FL, BL, TBL, TFL), (FR, BR, TBR, TFR), (FL, FR, TFR, TFL), (BL, BR, TBR, TBL), (TFL, TFR, TBR, TBL)]
     tris = [t for q in quads for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))]
@@ -641,13 +727,37 @@ def _slab(base, u, length, thick, wide, sink=0.02):
     return base + u * (0.5 * length - sink), np.array([0.5 * thick, 0.5 * wide, 0.5 * length]), np.stack([x, y, u], 1)
 
 
+def _fill_joints(verts):
+    """A row of vertebrae (the tuples of _spine_parts), front to back, with vertebrae added in each gap between two
+    segments' stubs, spaced like the stubs within those segments. An added vertebra goes with the nearer segment (the
+    rear one at the midpoint) and takes its stub's size; positions and directions are blended (the segments' frames
+    coincide at rest, so they compare directly)."""
+    vs = sorted(verts, key=lambda v: -v[2][0])
+    within = {}
+    for a, b in zip(vs, vs[1:]):
+        if a[1] == b[1]:
+            within.setdefault(a[1], []).append(np.linalg.norm(a[2] - b[2]))
+    spacing = {body: float(np.median(g)) for body, g in within.items()}
+    default = float(np.median([g for gs in within.values() for g in gs])) if within else 0.15
+    out = vs[:1]
+    for a, b in zip(vs, vs[1:]):
+        if a[1] != b[1]:
+            n = int(round(np.linalg.norm(a[2] - b[2]) / np.mean([spacing.get(a[1], default), spacing.get(b[1], default)])))
+            for j in range(1, n):
+                w = j / n; src = a if w < 0.5 else b
+                mix = lambda k: (1 - w) * a[k] + w * b[k]
+                out.append((src[0], src[1], mix(2), mix(3) / np.linalg.norm(mix(3)), mix(4) / np.linalg.norm(mix(4)), *src[5:]))
+        out.append(b)
+    return out
+
+
 def _spine_parts(model, trunk=True):
-    """The spines, chevrons and cervical ribs to draw: [(body, geom type, position, size, rotation)] in each segment
-    body's frame (spikes as triangles, cervical ribs as boxes). Each vertebra is found from a spine wedge of its
-    segment's mesh: the wedge's base and the direction to its tip give the vertebra's upright; the segment's centrum
-    (its widest small piece) gives its width and underside."""
+    """The neural arches and spines, chevrons and cervical ribs to draw: [(body, geom type, position, size, rotation)]
+    in each segment body's frame (blocks as triangles, cervical ribs as boxes). Each vertebra is found from a spine
+    stub of its segment's mesh; the segment's centrum (its widest small piece) gives the line of the backbone, its
+    width and its underside. Everything stands square to that line, so a segment's vertebrae line up."""
     TRI, BOX = mujoco.mjtGeom.mjGEOM_TRIANGLE, mujoco.mjtGeom.mjGEOM_BOX
-    verts = []                                                # (region, body, base, up, back, half width, centrum)
+    verts = []          # (region, body, stub base, up, back, centrum half width, centrum, stub height, stub length)
     for region, names in SPINE_SEGMENTS.items():
         if region == "trunk" and not trunk:
             continue
@@ -663,42 +773,60 @@ def _spine_parts(model, trunk=True):
                 V = V @ R.reshape(3, 3).T + model.geom_pos[g]
                 lab = _mesh_parts(V, F)
                 parts = [np.unique(V[lab == l].round(5), axis=0) for l in np.unique(lab)]
-                wedges = [P for P in parts if len(P) == 8 and np.ptp(P[:, 2]) < 0.2]
+                stubs = [P for P in parts if len(P) == 8 and np.ptp(P[:, 2]) < 0.2]
                 centrum = [P for P in parts if len(P) > 8 and np.abs(P[:, 1]).max() < 0.1]
-                if not wedges or not centrum:
+                if not stubs or not centrum:
                     continue
                 centrum = max(centrum, key=len)
                 axis = np.linalg.eigh(np.cov((centrum - centrum.mean(0))[:, [0, 2]].T))[1][:, -1]
                 back = np.array([axis[0], 0.0, axis[1]]) * (-1.0 if axis[0] > 0 else 1.0)   # toward the tail (-x)
-                for P in wedges:
-                    o = np.argsort(P[:, 2])
-                    base, tip = P[o[:4]].mean(0), P[o[4:]].mean(0)
-                    up = (tip - base) / np.linalg.norm(tip - base)
-                    verts.append((region, body, base, up, back, 0.5 * np.ptp(centrum[:, 1]), centrum))
+                up = np.array([back[2], 0.0, -back[0]])                                 # square to it, upward
+                for P in stubs:
+                    h = P @ up
+                    base = P[np.argsort(h)[:4]].mean(0); base[1] = 0.0
+                    verts.append((region, body, base, up, back, 0.5 * np.ptp(centrum[:, 1]), centrum,
+                                  float(np.ptp(h)), float(np.ptp(P @ back))))
+    verts = _fill_joints([v for v in verts if v[0] != "tail"]) + _fill_joints([v for v in verts if v[0] == "tail"])
     out = []
-    by_region = {r: sorted([v for v in verts if v[0] == r], key=lambda v: -v[2][0]) for r in SPINE_SEGMENTS}
-    for region, vs in by_region.items():
+    prism = lambda body, *a, **k: [(body, TRI, *t) for t in _prism(*a, **k)]
+    for region in SPINE_SEGMENTS:
+        vs = sorted([v for v in verts if v[0] == region], key=lambda v: -v[2][0])   # front to back
         if not vs:
             continue
-        xs = np.array([v[2][0] for v in vs])
-        spacing = np.abs(np.gradient(xs)) if len(xs) > 1 else np.array([0.2])
-        for i, (_, body, base, up, back, half_w, centrum) in enumerate(vs):
-            Lv = float(spacing[i])                            # this vertebra's length
-            h = SPINE_HEIGHT[region]
-            k = np.interp(i, [0, len(vs) - 1], h) if isinstance(h, tuple) else h
-            u = np.cos(SPINE_LEAN) * up + np.sin(SPINE_LEAN) * back
-            L = k * Lv
-            out += [(body, TRI, *t) for t in _spike(base, u, -back, L, max(0.06, 0.45 * L), 2 * half_w, top=SPINE_TOP)]
-            near = centrum[np.abs(centrum[:, 0] - base[0]) < 0.6 * Lv]
+        B = np.array([v[2] for v in vs])
+        gaps = np.linalg.norm(np.diff(B, axis=0), axis=1) if len(vs) > 1 else np.array([0.15])
+        for i, (_, body, base, up, back, half_w, centrum, stub_h, stub_len) in enumerate(vs):
+            Lv = float(min(gaps[max(i - 1, 0)], gaps[min(i, len(gaps) - 1)]))   # to the nearer neighbour: the
+            t = i / max(len(vs) - 1, 1)                                         # spacing within its segment
+            near = centrum[np.abs((centrum - base) @ back) < 0.6 * Lv]
             near = near if len(near) else centrum
             under = near[np.argmin(near @ up)]                # the centrum's underside below this vertebra
-            if region == "tail" and CHEVRONS[0] <= i <= CHEVRONS[1]:
-                f = np.interp(i, CHEVRONS[:2], CHEVRONS[2:])
-                d = -np.cos(CHEVRON_LEAN) * up + np.sin(CHEVRON_LEAN) * back
-                start = np.array([base[0], 0.0, base[2]]) + back * 0.3 * Lv
-                start = start - ((start - under) @ up) * up          # on the underside, a little behind the spine
-                L = f * Lv
-                out += [(body, TRI, *t) for t in _spike(start, d, -back, L, max(0.05, 0.4 * L), 1.6 * half_w)]
+            gap = min(0.0, float((near @ up).max() - base @ up))   # down to the centrum where a stub stands clear of it
+            arch_h = stub_h + ARCH[1]
+            out += prism(body, base + up * gap, up, -back, arch_h - gap, stub_len + ARCH[1], ARCH[0])
+            if region == "tail":
+                H = SPINE_HEIGHT["tail"][0] * max(0.0, 1.0 - t / TAIL_SPINES)
+            else:
+                H = float(np.interp(t, [0, 1], SPINE_HEIGHT[region]))
+            lean = np.radians(np.interp(t, [0, 1], SPINE_LEAN[region]))
+            along = np.cos(lean) * up + np.sin(lean) * back
+            top = base + up * arch_h
+            length = SPINE_LENGTH[region] * Lv
+            if region == "trunk":                             # the plate, then the wider top on it
+                tl, tw, th = SPINE_TABLE
+                out += prism(body, top, along, -back, H - th, length, SPINE_THICK)
+                out += prism(body, top + along / (along @ up) * (H - th), along, -back, th, tl * length,
+                             tw * SPINE_THICK, sink=0.01)
+            elif H > 0.03:
+                out += prism(body, top, along, -back, H, length, SPINE_THICK)
+            if region == "tail" and CHEVRONS[0] <= t <= CHEVRONS[1]:
+                f = (t - CHEVRONS[0]) / (CHEVRONS[1] - CHEVRONS[0])
+                lean = np.radians(np.interp(f, [0, 1], CHEVRON_LEAN))
+                d = -np.cos(lean) * up + np.sin(lean) * back
+                start = base + back * 0.5 * Lv                # between this vertebra and the next
+                start = start - ((start - under) @ up) * up   # on the underside
+                out += prism(body, start, d, -back, float(np.interp(f, [0, 1], CHEVRON_LENGTH)) * np.cos(lean),
+                             CHEVRON_ROD[0], CHEVRON_ROD[1], top=(float(np.interp(f, [0, 1], CHEVRON_BLADE)), 0.7))
             if region == "neck":
                 k, out_a, down_a = NECK_RIB
                 for side in (1.0, -1.0):

@@ -14,6 +14,7 @@
 #
 #   sbatch render.sh --model best_models/sac-193040-c15dd99-57M.zip --cameras top_down --clean
 #
+# Sue-bodied models ("-sue-straight-", "-sue-") get the Sue XMLs (model_building/build_sue_body.py).
 # Straight-trackway models (names containing "-straight-") get the straight XML automatically, and
 # wider-neck models ("-wideneck-", "-neck20-", "-skull25-") their own XML. Models from commit fe2ec82 (e.g. the
 # straight-trackway run sac-185288-fe2ec82) predate the trackway-relative inputs and midline start, so they get
@@ -25,6 +26,8 @@ if [ $# -eq 0 ]; then
     exit 1
 fi
 case "$*" in
+    *-sue-straight-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_sue_pd_straight.xml} ;;
+    *-sue-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_sue_pd.xml} ;;
     *-straight-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_straight.xml} ;;
     *-wideneck-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_wideneck.xml} ;;
     *-neck20-*) export TREX_XML=${TREX_XML:-trexml_GOLD22_7500kg_pd_neck20.xml} ;;
