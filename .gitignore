@@ -14,6 +14,8 @@ saved_models/
 best_models/
 *.pkl
 *.zip
+# ...except the trained policies from the paper, which are part of the archived release
+!policies/*.zip
 
 # Logs / results
 logs/

@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this code or the trained policies, please cite the paper below."
+title: "hips_dont_lie: simulation code and trained policies for \"Hips Don't Lie: Reinforcement learning allows T. rex to walk again\""
+type: software
+authors:
+  - family-names: Pahl
+    given-names: Cameron
+    affiliation: "Department of Biology, Portland State University"
+license: MIT
+repository-code: "https://github.com/cameron-crimins-pahl/hips_dont_lie"
+abstract: >-
+  Code, body models, trackways and trained policies for a 7.5 t Tyrannosaurus rex body model in the MuJoCo physics
+  engine that learns, by Soft Actor-Critic reinforcement learning, to walk on target footprints along straight and
+  curved trackways.
+keywords:
+  - Tyrannosaurus rex
+  - dinosaur locomotion
+  - reinforcement learning
+  - MuJoCo
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Pahl
+      given-names: Cameron
+  title: "Hips Don't Lie: Reinforcement learning allows T. rex to walk again"
+  journal: "PLOS ONE"
+  year: 2026

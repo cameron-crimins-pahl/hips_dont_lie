@@ -64,6 +64,7 @@ The policy is trained with **Soft Actor-Critic** (SAC; Haarnoja et al. 2018) via
 | `trexml_GOLD22.xml` | Earlier 1.2 t torque-controlled model, kept so older checkpoints can be reproduced |
 | `model_building/` | Scripts that generate the 7.5 t models, and their offline test suite |
 | `stl/` | Skeleton and footprint meshes |
+| `policies/` | The trained policies from the paper, with how to run them (`policies/README.md`) |
 | `train.sh`, `render.sh`, `test_job.sh` | Example SLURM job scripts for a GPU cluster |
 
 ## Getting started
@@ -75,6 +76,17 @@ git clone https://github.com/cameron-crimins-pahl/hips_dont_lie.git
 cd hips_dont_lie
 uv sync          # installs the tested versions of MuJoCo, PyTorch and Stable-Baselines3
 ```
+
+### Run the trained policies from the paper
+
+`policies/` holds the paper's straight-trackway policy and a curved-trackway policy. To watch the straight-trackway walk:
+
+```bash
+TREX_LEGACY_FRAME=1 TREX_XML=trexml_GOLD22_7500kg_pd_straight.xml \
+  uv run python make_videos.py --model policies/sac-185288-fe2ec82-12M.zip --cameras follow_hips --max-steps 352
+```
+
+`policies/README.md` covers what each policy reproduces, the curved-trackway command and the reproducibility notes.
 
 ### Train
 
@@ -192,16 +204,24 @@ This is a simplified model, and its results should be read with these assumption
 
 ## Citation
 
-Cite the repository:
+If you use this code or the trained policies, please cite the paper:
+
+> Pahl C. 2026. Hips Don't Lie: Reinforcement learning allows T. rex to walk again. *PLOS ONE*.
 
 ```bibtex
-@misc{pahl_hips_dont_lie,
-  author = {Pahl, Cameron},
-  title  = {Hips Don't Lie: Reinforcement learning allows T. rex to walk again},
-  year   = {2026},
-  url    = {https://github.com/cameron-crimins-pahl/hips_dont_lie}
+@article{pahl2026hips,
+  author  = {Pahl, Cameron},
+  title   = {Hips Don't Lie: Reinforcement learning allows {T. rex} to walk again},
+  journal = {PLOS ONE},
+  year    = {2026}
 }
 ```
+
+Each GitHub release of this repository, including the trained policies, is archived on Zenodo with its own DOI.
+
+## License
+
+The code and the trained policies are released under the MIT License (see `LICENSE`).
 
 ## Author
 

@@ -1,0 +1,24 @@
+{
+  "upload_type": "software",
+  "title": "hips_dont_lie: simulation code and trained policies for \"Hips Don't Lie: Reinforcement learning allows T. rex to walk again\"",
+  "description": "<p>Code, body models, trackways and trained policies for the paper <em>Hips Don't Lie: Reinforcement learning allows T. rex to walk again</em> (Pahl, PLOS ONE, 2026). A 7.5 t <em>Tyrannosaurus rex</em> body model in the MuJoCo physics engine learns, by Soft Actor-Critic reinforcement learning (Stable-Baselines3), to walk on target footprints laid out along straight and curved trackways.</p><p>Included: the simulation environment and training code; the body models (MJCF) and meshes, with the scripts that build them; the video and figure tools; and the trained policies in <code>policies/</code>: <code>sac-185288-fe2ec82-12M</code> for the straight trackway and <code>sac-193040-c15dd99-57M</code> for the curved trackway. <code>policies/README.md</code> says how to run each policy and what it reproduces.</p>",
+  "creators": [
+    {
+      "name": "Pahl, Cameron",
+      "affiliation": "Department of Biology, Portland State University"
+    }
+  ],
+  "license": "mit",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "Tyrannosaurus rex",
+    "dinosaur locomotion",
+    "trackways",
+    "biomechanics",
+    "reinforcement learning",
+    "Soft Actor-Critic",
+    "MuJoCo",
+    "simulation"
+  ]
+}

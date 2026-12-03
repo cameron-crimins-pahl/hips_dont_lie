@@ -347,12 +347,11 @@ def clear_trails(env):
 
 
 def _foot_xy(env, side):
-    """Planar (x, y) of the middle toe body for one foot."""
+    """Planar (x, y) of the middle toe body for one foot, in world axes like the target prints
+    (_targets_xy). No y flip: the old one mirrored the feet across the trackway, invisible on the
+    straight trackway but on the curved one the minimap scored 4/18 for a walk that hit 16."""
     body = "toe_3_1_L" if side == "Left" else "toe_3_1_R"
-
-    p = env.data.xpos[env.model.body(body).id][:2].copy()
-    p[1] = -p[1]
-    return p
+    return env.data.xpos[env.model.body(body).id][:2].copy()
 
 
 def _touchdowns(env):
